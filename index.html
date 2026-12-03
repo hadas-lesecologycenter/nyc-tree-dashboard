@@ -12918,5 +12918,817 @@ function raSubmitAssessmentInner() {
   raFlushToSheet();
 }
 </script>
+<!-- ========== PHONE LAYOUT (≤768px) ==========
+     A phone-first shell around the map, after the "Secondhand LES" map: the map
+     fills the screen, a floating bar holds search and a count, chips switch the
+     common layers, and everything else opens in a bottom sheet so the map stays
+     in view. Colours, fonts and every existing panel, layer and form are the
+     dashboard's own; this only rearranges them. Nothing here shows on desktop. -->
+<style>
+  :root { --m-tab-h: 0px; --m-top-h: 112px; }
+  #m-top, #m-sheet, #m-hint, #m-toast, #m-fab, #m-back, #m-tabs { display: none; }
+
+  @media (max-width: 768px) {
+    body { height: 100vh; height: 100dvh; }
+    body.m-tabs-on { --m-tab-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
+    body.m-tabs-on main { padding-bottom: var(--m-tab-h); }
+
+    /* The map gets the whole screen: no header, no zoom buttons (pinch instead),
+       no old floating buttons the new bar replaces. */
+    body.m-view-map header { display: none; }
+    #map .leaflet-control-zoom { display: none; }
+    #controls-toggle { display: none !important; }
+    #mobile-view-fab { display: none !important; }
+    .geo-button-container { bottom: calc(var(--m-tab-h) + 16px); }
+    .leaflet-bottom.leaflet-right .leaflet-control-attribution { font-size: 9px; }
+
+    /* Top bar */
+    body.m-view-map #m-top { display: grid; }
+    #m-top {
+      position: fixed; z-index: 1500; left: 0; right: 0; top: 0; gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none;
+    }
+    #m-top > * { pointer-events: auto; }
+    .m-bar {
+      display: flex; align-items: center; gap: 8px; min-width: 0;
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 5px 5px 5px 6px; box-shadow: 0 4px 16px rgba(46,43,35,0.14);
+    }
+    .m-brand {
+      flex: none; display: flex; align-items: center; gap: 5px; border: none; cursor: pointer;
+      background: rgba(74,124,89,0.12); color: var(--accent); border-radius: 10px; padding: 0; width: 38px; height: 38px; justify-content: center;
+      font: 700 14px/1 'Lora', serif; -webkit-tap-highlight-color: transparent;
+    }
+    .m-brand span { font-size: 20px; line-height: 1; }
+    .m-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--text3); }
+    .m-search svg { width: 18px; height: 18px; flex: none; }
+    .m-search input {
+      flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text);
+      font: 600 16px 'Nunito', sans-serif; padding: 7px 0;
+    }
+    .m-search input::placeholder { color: var(--text3); font-weight: 500; }
+    .m-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+    .m-count {
+      flex: none; font: 700 12px 'Nunito', sans-serif; color: var(--text2); background: var(--bg3);
+      border-radius: 999px; padding: 4px 9px; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .m-menu-btn {
+      flex: none; width: 38px; height: 38px; border-radius: 10px; border: none; background: var(--bg3);
+      color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0;
+    }
+    .m-menu-btn svg { width: 20px; height: 20px; }
+    body.m-tabs-on .m-menu-btn { display: none; }
+
+    /* Chips */
+    .m-chips { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 1px 1px 6px; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+    .m-chips::-webkit-scrollbar { display: none; }
+    .m-chip {
+      flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer;
+      border: 1px solid var(--border2); background: var(--bg2); color: var(--text);
+      border-radius: 999px; padding: 6px 12px 6px 9px; min-height: 34px;
+      font: 600 13px 'Nunito', sans-serif; box-shadow: 0 2px 6px rgba(46,43,35,0.1);
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    .m-chip .e { font-size: 14px; line-height: 1; }
+    .m-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .m-chip.m-chip-filters { background: var(--text); border-color: var(--text); color: var(--bg2); }
+    .m-chip .m-badge { background: var(--bg2); color: var(--text); border-radius: 999px; padding: 0 6px; font-size: 11px; }
+
+    /* Search results */
+    .m-results {
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; max-height: 52vh; overflow-y: auto;
+      box-shadow: 0 8px 24px rgba(46,43,35,0.16); padding: 6px; overscroll-behavior: contain;
+    }
+    .m-results[hidden] { display: none; }
+    .m-res-group { font: 700 10px 'Nunito', sans-serif; color: var(--text3); text-transform: uppercase; letter-spacing: .08em; padding: 8px 8px 4px; }
+    .m-row {
+      display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; width: 100%;
+      text-align: left; background: none; border: none; border-radius: 10px; padding: 8px; cursor: pointer;
+      font-family: 'Nunito', sans-serif; color: var(--text); -webkit-tap-highlight-color: transparent;
+    }
+    .m-row:active { background: var(--bg3); }
+    .m-row .ic { width: 34px; height: 34px; border-radius: 50%; background: var(--bg3); display: grid; place-items: center; font-size: 16px; }
+    .m-row b { display: block; font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .m-row small { display: block; font-size: 12px; color: var(--text2); margin-top: 1px; }
+    .m-row .go { color: var(--text3); font-size: 18px; }
+    .m-empty { color: var(--text2); font: 600 13px 'Nunito', sans-serif; padding: 14px 10px; text-align: center; }
+
+    /* Legends sit under the top bar and above the bottom buttons */
+    .m-legend-stack { top: calc(var(--m-top-h) + 4px) !important; right: 10px !important; }
+    #coolest-blocks-legend { bottom: calc(var(--m-tab-h) + 84px) !important; right: 10px !important; }
+    #tree-guards-legend { bottom: calc(var(--m-tab-h) + 84px) !important; right: 10px !important;
+      max-height: calc(100% - var(--m-top-h) - var(--m-tab-h) - 100px) !important; }
+    body.m-view-map .map-overlay { bottom: calc(var(--m-tab-h) + 84px); }
+
+    /* Map controls become a bottom sheet instead of a left drawer */
+    .map-controls-sidebar {
+      position: fixed !important; top: auto !important; left: 0 !important; right: 0 !important;
+      bottom: var(--m-tab-h) !important; width: 100% !important; max-width: none !important;
+      max-height: 80vh; max-height: 80dvh; border-right: none !important; border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0; overflow: hidden !important;
+      transform: translateY(calc(100% + var(--m-tab-h) + 30px)) !important;
+      transition: transform 0.26s cubic-bezier(.2,.9,.3,1) !important;
+      box-shadow: 0 -8px 28px rgba(46,43,35,0.2) !important; z-index: 2000 !important;
+    }
+    .map-controls-sidebar.open { transform: none !important; }
+    .map-controls-sidebar > div:first-child { padding: 18px 18px 12px !important; }
+    .map-controls-sidebar > div:first-child::before {
+      content: ''; position: absolute; top: 7px; left: 50%; width: 40px; height: 5px; margin-left: -20px;
+      background: var(--border2); border-radius: 3px;
+    }
+    #map-controls-content { min-height: 0; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important; }
+    .map-sidebar-backdrop { position: fixed !important; background: rgba(46,43,35,0.25) !important; }
+    .map-controls-sidebar .cp-chk, .map-controls-sidebar .cp-radio { min-height: 34px; font-size: 14px; }
+    .map-controls-sidebar .cp-chk input, .map-controls-sidebar .cp-radio input { width: 18px; height: 18px; }
+
+    /* Tree detail sheet */
+    #map-tree-panel {
+      bottom: var(--m-tab-h) !important; border-radius: 18px 18px 0 0 !important;
+      max-height: 58vh; max-height: 58dvh; overscroll-behavior: contain;
+    }
+    #map-tree-panel.m-tall { max-height: 88vh; max-height: 88dvh; }
+    #ra-tree-panel { bottom: var(--m-tab-h) !important; }
+    body.m-panel-open .geo-button-container { display: none !important; }
+
+    /* Generic sheet (walks and plans, more) */
+    #m-sheet {
+      display: flex; flex-direction: column; position: fixed; z-index: 2002; left: 0; right: 0; bottom: var(--m-tab-h);
+      max-height: 50vh; max-height: 50dvh; background: var(--bg2); border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(46,43,35,0.2);
+      transform: translateY(calc(100% + var(--m-tab-h) + 30px)); visibility: hidden;
+      transition: transform 0.26s cubic-bezier(.2,.9,.3,1), visibility 0s linear .26s;
+    }
+    #m-sheet.open { transform: none; visibility: visible; transition: transform 0.26s cubic-bezier(.2,.9,.3,1), visibility 0s; }
+    #m-sheet.tall { max-height: 88vh; max-height: 88dvh; }
+    .m-grab { flex: none; height: 22px; display: grid; place-items: center; cursor: pointer; border: none; background: none; width: 100%; padding: 0; }
+    .m-grab::before { content: ''; width: 40px; height: 5px; border-radius: 3px; background: var(--border2); }
+    .m-sheet-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px 10px 18px; border-bottom: 1px solid var(--border); }
+    .m-sheet-head h2 { flex: 1; margin: 0; font: 700 18px/1.2 'Lora', serif; color: var(--text); }
+    .m-x {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg3);
+      color: var(--text2); font-size: 14px; cursor: pointer; display: grid; place-items: center; padding: 0;
+    }
+    .m-sheet-body { overflow-y: auto; min-height: 0; padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; font-family: 'Nunito', sans-serif; }
+    body.m-tabs-on .m-sheet-body { padding-bottom: 18px; }
+    @media (prefers-reduced-motion: reduce) { #m-sheet, .map-controls-sidebar { transition: none !important; } }
+
+    .m-sec { font: 700 10px 'Nunito', sans-serif; color: var(--text3); text-transform: uppercase; letter-spacing: .08em; margin: 14px 4px 6px; }
+    .m-sec:first-child { margin-top: 2px; }
+    .m-card {
+      display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px;
+      cursor: pointer; color: var(--text); font-family: 'Nunito', sans-serif; -webkit-tap-highlight-color: transparent;
+    }
+    .m-card .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--bg3); display: grid; place-items: center; font-size: 19px; }
+    .m-card b { display: block; font: 700 15px/1.25 'Lora', serif; }
+    .m-card small { display: block; font-size: 12px; color: var(--text2); margin-top: 2px; }
+    .m-card .st { font-size: 11px; font-weight: 700; color: var(--text3); border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; }
+    .m-card[aria-pressed="true"] { border-color: var(--accent); background: rgba(74,124,89,0.08); }
+    .m-card[aria-pressed="true"] .ic { background: var(--accent); color: #fff; }
+    .m-card[aria-pressed="true"] .st { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .m-plan { margin-top: 4px; }
+    .m-plan-nav { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; }
+    .m-plan-nav button {
+      height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 18px; cursor: pointer;
+    }
+    .m-plan-nav button:disabled { opacity: .35; }
+    .m-plan-nav select {
+      height: 44px; min-width: 0; border-radius: 10px; border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); font: 700 15px 'Nunito', sans-serif; padding: 0 10px;
+    }
+    .m-plan-sum { font-size: 13px; color: var(--text2); line-height: 1.45; margin: 10px 2px 8px; }
+    .m-plan-sum b { color: var(--text); font-family: 'Lora', serif; font-size: 15px; }
+    .m-stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+    .m-stops button {
+      width: 100%; display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; text-align: left;
+      background: none; border: none; border-radius: 10px; padding: 8px 6px; cursor: pointer; color: var(--text);
+      font: 600 14px 'Nunito', sans-serif;
+    }
+    .m-stops button:active { background: var(--bg3); }
+    .m-stops .n { width: 26px; height: 26px; border-radius: 50%; background: #2c2a24; color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+    .m-stops .c { color: var(--text3); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .m-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px;
+      border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: #fff; text-decoration: none;
+      font: 700 14px 'Nunito', sans-serif; cursor: pointer;
+    }
+    .m-btn.ghost { background: var(--bg2); color: var(--accent); }
+    .m-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+    /* Log care: the + button, then "tap the tree" */
+    body.m-view-map #m-fab { display: grid; }
+    body.m-tabs-on #m-fab { display: none !important; }
+    #m-fab, .m-tab-fab {
+      place-items: center; width: 58px; height: 58px; border-radius: 50%; border: none; cursor: pointer;
+      background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(56,95,68,0.4); padding: 0;
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    #m-fab { position: fixed; z-index: 1400; right: 14px; bottom: calc(var(--m-tab-h) + 22px); }
+    #m-fab svg, .m-tab-fab svg { width: 28px; height: 28px; }
+    #m-fab:active, .m-tab-fab:active { transform: scale(0.94); }
+    body.m-picking #m-fab, body.m-picking .m-tab-fab { background: var(--text); }
+    #map-view.tree-panel-open ~ #m-fab { display: none; }
+    body.m-sheet-open #m-fab, body.m-panel-open #m-fab, body.m-controls-open #m-fab { display: none !important; }
+    body.m-sheet-open .geo-button-container, body.m-controls-open .geo-button-container { display: none !important; }
+
+    #m-hint:not([hidden]) {
+      display: flex; position: fixed; z-index: 1600; left: 50%; transform: translateX(-50%);
+      top: calc(var(--m-top-h) + 6px); align-items: center; gap: 10px; white-space: nowrap;
+      background: var(--text); color: var(--bg2); border-radius: 999px; padding: 7px 7px 7px 16px;
+      font: 700 14px 'Nunito', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    #m-hint button { width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--bg2); color: var(--text); font-size: 13px; cursor: pointer; }
+    #m-toast:not([hidden]) {
+      display: flex; position: fixed; z-index: 2600; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--m-tab-h) + 90px); width: max-content; max-width: calc(100% - 32px); align-items: center; gap: 12px;
+      background: var(--text); color: var(--bg2); border-radius: 12px; padding: 10px 14px;
+      font: 600 14px 'Nunito', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    #m-toast button { border: none; background: none; color: #a8d5b4; font: 800 14px 'Nunito', sans-serif; cursor: pointer; padding: 4px; }
+
+    /* Back to the map from another view, until the tab bar is on */
+    body:not(.m-view-map):not(.m-tabs-on) #m-back { display: inline-flex; }
+    #m-back {
+      position: fixed; z-index: 1150; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      align-items: center; gap: 6px; height: 44px; padding: 0 16px; border: none; border-radius: 999px;
+      background: var(--accent); color: #fff; font: 700 14px 'Nunito', sans-serif; cursor: pointer;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.25);
+    }
+    body.ra-assess-open #m-back { display: none !important; }
+  }
+</style>
+
+<div id="m-top" aria-label="Map tools">
+  <div class="m-bar">
+    <button type="button" class="m-brand" id="m-brand" aria-label="LES Ecology Center Tree Care Map: menu"><span aria-hidden="true">🌳</span></button>
+    <label class="m-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="m-q" type="search" placeholder="Block or species" aria-label="Find a block, species or tree" autocomplete="off" enterkeyhint="search">
+    </label>
+    <span class="m-count" id="m-count">…</span>
+    <button type="button" class="m-menu-btn" id="m-menu" aria-label="More">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </div>
+  <div class="m-chips" id="m-chips" role="toolbar" aria-label="Map layers"></div>
+  <div class="m-results" id="m-results" hidden></div>
+</div>
+
+<section id="m-sheet" aria-hidden="true" aria-labelledby="m-sheet-title">
+  <button type="button" class="m-grab" id="m-grab" aria-label="Expand or shrink"></button>
+  <div class="m-sheet-head"><h2 id="m-sheet-title"></h2><button type="button" class="m-x" id="m-sheet-x" aria-label="Close">✕</button></div>
+  <div class="m-sheet-body" id="m-sheet-body"></div>
+</section>
+
+<button type="button" id="m-fab" class="pv-hide" aria-label="Log care on a tree">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+<div id="m-hint" hidden><span id="m-hint-text">Tap the tree you cared for</span><button type="button" id="m-hint-x" aria-label="Cancel">✕</button></div>
+<div id="m-toast" hidden role="status"></div>
+<button type="button" id="m-back">← Map</button>
+
+<script>
+(function () {
+  'use strict';
+  var PHONE = window.matchMedia('(max-width: 768px)');
+  var $ = function (id) { return document.getElementById(id); };
+  var PUBLIC = !!window.PUBLIC_VIEW;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ---- Which view is showing ----
+  function currentView() {
+    var v = document.querySelector('.view.active');
+    return v ? v.id.replace(/-view$/, '') : 'map';
+  }
+  function syncViewClass() {
+    var view = currentView();
+    document.body.className = document.body.className.replace(/\bm-view-\S+/g, '').trim();
+    document.body.classList.add('m-view-' + view);
+    if (typeof window.mSyncTabs === 'function') window.mSyncTabs(view);
+    if (view !== 'map') { closeSheet(); stopPicking(); hideResults(); }
+    measureTop();
+  }
+
+  // ---- Top bar height feeds the legend and hint positions ----
+  function measureTop() {
+    var top = $('m-top');
+    if (!top || !PHONE.matches) return;
+    var bar = top.querySelector('.m-bar'), chips = $('m-chips');
+    var h = (bar ? bar.getBoundingClientRect().bottom : 60) + (chips ? chips.offsetHeight + 8 : 0);
+    document.documentElement.style.setProperty('--m-top-h', Math.round(h) + 'px');
+  }
+
+  // ---- Toast ----
+  var toastTimer = null;
+  function toast(msg, actionLabel, action) {
+    var el = $('m-toast');
+    el.innerHTML = '<span>' + esc(msg) + '</span>';
+    if (actionLabel) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = actionLabel;
+      b.onclick = function () { el.hidden = true; action(); };
+      el.appendChild(b);
+    }
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, actionLabel ? 6000 : 3000);
+  }
+
+  // ---- Generic bottom sheet ----
+  var sheetKind = null;
+  function openSheet(kind, title, html, tall) {
+    closeControls(); closeTreePanel();
+    hideResults();
+    sheetKind = kind;
+    $('m-sheet-title').textContent = title;
+    $('m-sheet-body').innerHTML = html;
+    var s = $('m-sheet');
+    s.classList.toggle('tall', !!tall);
+    s.classList.add('open');
+    s.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('m-sheet-open');
+    if (typeof window.mSyncTabs === 'function') window.mSyncTabs(currentView());
+  }
+  function closeSheet() {
+    var s = $('m-sheet');
+    if (!s || !s.classList.contains('open')) return;
+    s.classList.remove('open');
+    s.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('m-sheet-open');
+    sheetKind = null;
+    if (typeof window.mSyncTabs === 'function') window.mSyncTabs(currentView());
+  }
+  function closeControls() {
+    var sb = $('map-controls-sidebar');
+    if (sb && sb.classList.contains('open') && typeof toggleMapControlsSidebar === 'function') toggleMapControlsSidebar();
+  }
+  function closeTreePanel() {
+    var p = $('map-tree-panel');
+    if (p && p.style.display !== 'none' && typeof closeMapTreeDetail === 'function') closeMapTreeDetail();
+  }
+
+  // ---- Chips: each one presses an existing box in the Map Controls panel, so
+  // its own handler runs exactly as if it were ticked there. ----
+  var CHIPS = [
+    { id: 'layer-workplan', e: '📅', t: '2027 plan', pv: true, sheet: 'walks' },
+    { id: 'layer-winter-walk', e: '🚶', t: 'Winter walk' },
+    { id: 'f-care-needed', e: '🔧', t: 'Care needed', pv: true },
+    { id: 'f-cared-for', e: '💧', t: 'Cared for', pv: true },
+    { id: 'f-planted', e: '🌷', t: 'Planted' },
+    { id: 'f-empty-beds-desktop', e: '○', t: 'Empty tree beds' },
+    { id: 'layer-tree-guards', e: '🛡', t: 'Tree guards' },
+    { id: 'layer-subzones', e: '🧭', t: 'Sub-zones' },
+    { id: 'layer-segments', e: '🧱', t: 'Blocks' },
+    { id: 'layer-coolest-blocks', e: '🏆', t: 'Coolest Block' }
+  ];
+  function buildChips() {
+    var box = $('m-chips');
+    var html = '<button type="button" class="m-chip m-chip-filters" id="m-chip-filters"><span class="e">⚙</span>Filters<span class="m-badge" id="m-filter-badge" hidden></span></button>';
+    CHIPS.forEach(function (c) {
+      if (c.pv && PUBLIC) return;
+      html += '<button type="button" class="m-chip" data-cb="' + c.id + '" aria-pressed="false"><span class="e">' + c.e + '</span>' + esc(c.t) + '</button>';
+    });
+    box.innerHTML = html;
+    $('m-chip-filters').onclick = openControls;
+    box.querySelectorAll('[data-cb]').forEach(function (btn) {
+      btn.onclick = function () {
+        var cb = $(btn.getAttribute('data-cb'));
+        if (!cb) return;
+        cb.click();
+        syncChips();
+        var def = CHIPS.filter(function (c) { return c.id === btn.getAttribute('data-cb'); })[0];
+        if (def && def.sheet === 'walks' && cb.checked) openWalks();
+      };
+    });
+    syncChips();
+  }
+  function syncChips() {
+    document.querySelectorAll('#m-chips [data-cb]').forEach(function (btn) {
+      var cb = $(btn.getAttribute('data-cb'));
+      btn.setAttribute('aria-pressed', cb && cb.checked ? 'true' : 'false');
+    });
+    // Count the filters that narrow the trees, so a hidden one isn't forgotten.
+    var n = 0;
+    if (typeof filterSel !== 'undefined') n += filterSel.species.size + filterSel.age.size;
+    ['f-missing', 'f-reserved', 'f-stewarded', 'f-tree-guards', 'f-guard-nominated'].forEach(function (id) {
+      var cb = $(id); if (cb && cb.checked) n++;
+    });
+    var st = $('f-street-trees-only'); if (st && !st.checked) n++;
+    var badge = $('m-filter-badge');
+    if (badge) { badge.hidden = !n; badge.textContent = n; }
+  }
+  function openControls() {
+    closeSheet(); closeTreePanel(); hideResults();
+    var sb = $('map-controls-sidebar');
+    if (sb && !sb.classList.contains('open') && typeof toggleMapControlsSidebar === 'function') toggleMapControlsSidebar();
+  }
+
+  // ---- Count ----
+  // The Map Controls panel is copied in after load, so the count element that
+  // getElementById finds can change; follow whichever one it finds now.
+  var countObs = null, countEl = null;
+  function syncCount() {
+    var src = $('tree-count'), out = $('m-count');
+    if (!src || !out) return;
+    if (src !== countEl && window.MutationObserver) {
+      if (countObs) countObs.disconnect();
+      countEl = src;
+      countObs = new MutationObserver(syncCount);
+      countObs.observe(src, { childList: true, characterData: true, subtree: true });
+    }
+    var m = (src.textContent || '').match(/[\d,]+/);
+    out.textContent = m ? m[0] + ' trees' : '…';
+  }
+
+  // ---- Walks & plans sheet ----
+  function walkMeta() {
+    var w = (typeof WINTER_WALK_2026 !== 'undefined') ? WINTER_WALK_2026 : null;
+    return w ? esc(w.when) + ' · ' + w.miles + ' mi · ' + w.stops.length + ' stops' : '';
+  }
+  function openWalks() {
+    var walkOn = !!($('layer-winter-walk') && $('layer-winter-walk').checked);
+    var planOn = !!($('layer-workplan') && $('layer-workplan').checked);
+    var html = '<div class="m-sec">Walks</div>' +
+      '<button type="button" class="m-card" id="m-walk-winter" aria-pressed="' + walkOn + '"><span class="ic">🚶</span>' +
+      '<span><b>Winter Tree Walk</b><small>' + walkMeta() + '</small></span><span class="st">' + (walkOn ? 'On' : 'Show') + '</span></button>';
+    if (!PUBLIC) {
+      html += '<div class="m-sec">Plans</div>' +
+        '<button type="button" class="m-card" id="m-walk-plan" aria-pressed="' + planOn + '"><span class="ic">📅</span>' +
+        '<span><b>2027 Work Plan</b><small>One field day at a time, blocks in walking order</small></span><span class="st">' + (planOn ? 'On' : 'Show') + '</span></button>' +
+        '<div class="m-plan" id="m-plan"></div>';
+    }
+    openSheet('walks', 'Walks and plans', html);
+    $('m-walk-winter').onclick = function () {
+      var cb = $('layer-winter-walk'); if (!cb) return;
+      cb.click(); syncChips();
+      if (cb.checked) closeSheet(); else openWalks();
+    };
+    if ($('m-walk-plan')) {
+      $('m-walk-plan').onclick = function () {
+        var cb = $('layer-workplan'); if (!cb) return;
+        cb.click(); syncChips(); openWalks();
+      };
+      if (planOn) renderPlan();
+    }
+  }
+  function renderPlan(tries) {
+    var box = $('m-plan');
+    if (!box || sheetKind !== 'walks') return;
+    if (typeof workplanData === 'undefined' || !workplanData) {
+      box.innerHTML = '<div class="m-empty">Loading the work plan…</div>';
+      if ((tries || 0) < 40) setTimeout(function () { renderPlan((tries || 0) + 1); }, 250);
+      else box.innerHTML = '<div class="m-empty">The work plan didn’t load. Check your connection and try again.</div>';
+      return;
+    }
+    var days = workplanData.days, i = workplanDay, day = days[i];
+    var opts = days.map(function (d, k) {
+      return '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' +
+        esc(workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ' + d.n + ' trees</option>';
+    }).join('');
+    var stops = day.stops.map(function (s, k) {
+      return '<li><button type="button" data-stop="' + k + '"><span class="n">' + (k + 1) + '</span><span>' + esc(s.label) +
+        (s.whole ? ' <span class="wp-whole">· whole block</span>' : '') + '</span><span class="c">' + s.trees.length + '</span></button></li>';
+    }).join('');
+    var gmap = $('wp-gmap');
+    box.innerHTML =
+      '<div class="m-plan-nav"><button type="button" id="m-plan-prev" aria-label="Previous work day"' + (i === 0 ? ' disabled' : '') + '>←</button>' +
+      '<select id="m-plan-day" aria-label="Work day">' + opts + '</select>' +
+      '<button type="button" id="m-plan-next" aria-label="Next work day"' + (i === days.length - 1 ? ' disabled' : '') + '>→</button></div>' +
+      '<div class="m-plan-sum"><b>' + esc(workplanFmt(day.date, { weekday: 'long', month: 'long', day: 'numeric' })) + '</b><br>' +
+      day.n + ' trees · ' + day.stops.length + (day.stops.length === 1 ? ' block' : ' blocks') + ' · ' +
+      day.tiers['3'] + ' Tier 3 · ' + day.tiers['2'] + ' Tier 2 · ' + day.tiers['1'] + ' Tier 1</div>' +
+      '<ol class="m-stops">' + stops + '</ol>' +
+      (gmap && gmap.href && gmap.getAttribute('href') !== '#' ? '<div class="m-btns"><a class="m-btn ghost" target="_blank" rel="noopener" href="' + esc(gmap.href) + '">Walking route in Google Maps ↗</a></div>' : '');
+    $('m-plan-prev').onclick = function () { stepWorkPlanDay(-1); };
+    $('m-plan-next').onclick = function () { stepWorkPlanDay(1); };
+    $('m-plan-day').onchange = function () { showWorkPlanDay(+this.value); };
+    box.querySelectorAll('[data-stop]').forEach(function (b) {
+      b.onclick = function () { zoomToWorkPlanStop(+b.getAttribute('data-stop')); };
+    });
+  }
+
+  // ---- More sheet ----
+  var VIEWS = [
+    { v: 'stats', e: '📊', t: 'Stats', s: 'Care totals, goals and charts' },
+    { v: 'myblock', e: '🌿', t: 'Tree Care', s: 'Care activities and the care map' },
+    { v: 'calls', e: '📞', t: '311 Calls', s: 'Tree-related 311 requests in CB3' },
+    { v: 'risk', e: '🔍', t: 'Health Assessment', s: 'Assess young trees in the field' },
+    { v: 'about', e: 'ℹ️', t: 'About', s: 'How the dashboard works, sync bookmarklet' }
+  ];
+  function openMore() {
+    var tabsOn = document.body.classList.contains('m-tabs-on');
+    var html = '<div class="m-sec">Go to</div>';
+    VIEWS.forEach(function (x) {
+      if (tabsOn && (x.v === 'myblock' || x.v === 'risk')) return;  // already on the tab bar
+      html += '<button type="button" class="m-card" data-view="' + x.v + '"><span class="ic">' + x.e + '</span><span><b>' + x.t +
+        '</b><small>' + x.s + '</small></span><span class="go" aria-hidden="true">›</span></button>';
+    });
+    html += '<div class="m-sec">Map</div>' +
+      '<button type="button" class="m-card" id="m-more-layers"><span class="ic">⚙</span><span><b>Layers and filters</b><small>View mode, species, age, program layers, other districts</small></span><span class="go" aria-hidden="true">›</span></button>' +
+      '<button type="button" class="m-card" id="m-more-walks"><span class="ic">🚶</span><span><b>Walks and plans</b><small>Winter Tree Walk' + (PUBLIC ? '' : ', 2027 work plan days') + '</small></span><span class="go" aria-hidden="true">›</span></button>';
+    html += '<div class="m-sec">Export and share</div>';
+    if (!PUBLIC) {
+      html += '<button type="button" class="m-card" id="m-more-guards"><span class="ic">⬇</span><span><b>Tree guards CSV</b><small>Round and nominated trees, for backup or the DEC report</small></span><span class="go" aria-hidden="true">›</span></button>';
+    }
+    html += '<button type="button" class="m-card" id="m-more-share"><span class="ic">🔗</span><span><b>Copy view-only link</b><small>A read-only map with no names, notes or edit buttons</small></span><span class="go" aria-hidden="true">›</span></button>';
+    openSheet('more', 'More', html, true);
+    document.querySelectorAll('#m-sheet [data-view]').forEach(function (b) {
+      b.onclick = function () { closeSheet(); goView(b.getAttribute('data-view')); };
+    });
+    $('m-more-layers').onclick = function () { goView('map'); openControls(); };
+    $('m-more-walks').onclick = function () { goView('map'); openWalks(); };
+    if ($('m-more-guards')) $('m-more-guards').onclick = function () { closeSheet(); exportTreeGuardsCSV(); };
+    $('m-more-share').onclick = function () {
+      var url = location.origin + location.pathname + '?view=public';
+      var done = function () { closeSheet(); toast('View-only link copied'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { prompt('Copy this link', url); });
+      else prompt('Copy this link', url);
+    };
+  }
+  function goView(v) {
+    if (currentView() !== v) switchView(v, null);
+    syncViewClass();
+  }
+
+  // ---- Search: blocks, sub-zones, species, tree IDs ----
+  var segIndex = null, segLoading = null;
+  function loadSegments() {
+    if (segIndex || segLoading) return segLoading;
+    segLoading = fetchData(SEGMENTS_URL).then(function (r) { return r.json(); }).then(function (g) {
+      segIndex = g.features.map(function (f) {
+        var p = f.properties;
+        return { id: p.segment_id, sz: p.subzone_id, label: p.label, n: p.tree_count, low: (p.label + ' ' + p.segment_id).toLowerCase(),
+          pts: (f.geometry.coordinates || []).map(function (c) { return [c[1], c[0]]; }) };
+      });
+      return segIndex;
+    }).catch(function (e) { console.error('Segment search load failed:', e); segIndex = []; });
+    return segLoading;
+  }
+  function norm(q) {
+    return q.toLowerCase().replace(/\bstreet\b/g, 'st').replace(/\bavenue\b/g, 'ave').replace(/\beast\b/g, 'e').replace(/\bwest\b/g, 'w')
+      .replace(/(\d+)(st|nd|rd|th)\b/g, '$1').replace(/\s+/g, ' ').trim();
+  }
+  function runSearch() {
+    var raw = $('m-q').value.trim(), box = $('m-results');
+    if (raw.length < 2) { hideResults(); return; }
+    var q = norm(raw), words = q.split(' ');
+    var html = '';
+    // Tree ID
+    if (/^\d{3,}$/.test(raw) && typeof allTrees !== 'undefined') {
+      var hits = allTrees.filter(function (t) { return String(t.tree_id).indexOf(raw) === 0; }).slice(0, 4);
+      if (hits.length) {
+        html += '<div class="m-res-group">Trees</div>' + hits.map(function (t) {
+          return '<button type="button" class="m-row" data-tree="' + esc(t.tree_id) + '"><span class="ic">🌳</span><span><b>Tree ' + esc(t.tree_id) +
+            '</b><small>' + esc(t.spc_common || 'Unknown species') + (t.tree_dbh ? ' · ' + esc(t.tree_dbh) + '" DBH' : '') + '</small></span><span class="go">›</span></button>';
+        }).join('');
+      }
+    }
+    // Blocks and sub-zones
+    if (segIndex) {
+      var sz = raw.toUpperCase();
+      if (/^[123][A-L]$/.test(sz)) {
+        var inZone = segIndex.filter(function (s) { return s.sz === sz; });
+        if (inZone.length) html += '<div class="m-res-group">Sub-zone</div><button type="button" class="m-row" data-zone="' + sz + '"><span class="ic">🧭</span><span><b>Sub-zone ' + sz +
+          '</b><small>' + inZone.length + ' blocks</small></span><span class="go">›</span></button>';
+      }
+      var segHits = segIndex.filter(function (s) {
+        var l = norm(s.low);
+        return words.every(function (w) { return l.indexOf(w) !== -1; });
+      }).slice(0, 6);
+      if (segHits.length) {
+        html += '<div class="m-res-group">Blocks</div>' + segHits.map(function (s) {
+          return '<button type="button" class="m-row" data-seg="' + esc(s.id) + '"><span class="ic">🧱</span><span><b>' + esc(s.label) +
+            '</b><small>' + s.n + (s.n === 1 ? ' tree' : ' trees') + ' · ' + esc(s.id) + '</small></span><span class="go">›</span></button>';
+        }).join('');
+      }
+    } else {
+      loadSegments().then(function () { if ($('m-q').value.trim() === raw) runSearch(); });
+    }
+    // Species
+    if (typeof allTrees !== 'undefined' && allTrees.length) {
+      var counts = {};
+      allTrees.forEach(function (t) { if (t.spc_common) counts[t.spc_common] = (counts[t.spc_common] || 0) + 1; });
+      var sp = Object.keys(counts).filter(function (n) {
+        var l = n.toLowerCase(); return words.every(function (w) { return l.indexOf(w) !== -1; });
+      }).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 5);
+      if (sp.length) {
+        html += '<div class="m-res-group">Species</div>' + sp.map(function (n) {
+          return '<button type="button" class="m-row" data-species="' + esc(n) + '"><span class="ic">🍃</span><span><b>' + esc(n) +
+            '</b><small>Show only these on the map</small></span><span class="go">›</span></button>';
+        }).join('');
+      }
+    }
+    box.innerHTML = html || '<div class="m-empty">' + (segIndex ? 'Nothing matches “' + esc(raw) + '”' : 'Searching…') + '</div>';
+    box.hidden = false;
+    box.querySelectorAll('[data-tree]').forEach(function (b) { b.onclick = function () { pickTree(b.getAttribute('data-tree')); }; });
+    box.querySelectorAll('[data-seg]').forEach(function (b) { b.onclick = function () { pickSeg(b.getAttribute('data-seg')); }; });
+    box.querySelectorAll('[data-zone]').forEach(function (b) { b.onclick = function () { pickZone(b.getAttribute('data-zone')); }; });
+    box.querySelectorAll('[data-species]').forEach(function (b) { b.onclick = function () { pickSpecies(b.getAttribute('data-species')); }; });
+  }
+  function hideResults() { var b = $('m-results'); if (b) b.hidden = true; }
+  function doneSearching() { hideResults(); $('m-q').blur(); }
+  function fitPts(pts, maxZoom) {
+    if (!pts.length || !mapInstance) return;
+    mapInstance.fitBounds(L.latLngBounds(pts).pad(0.35), { maxZoom: maxZoom || 19, paddingTopLeft: [0, 60] });
+  }
+  // Fit points into the map area left between the top bar and any open sheet.
+  function fitVisible(pts, pad, maxZoom) {
+    if (!pts.length || !mapInstance) return;
+    var topH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-top-h')) || 100;
+    var sh = $('m-sheet'), bottom = 20;
+    if (sh && sh.classList.contains('open')) bottom = sh.getBoundingClientRect().height + 10;
+    mapInstance.fitBounds(L.latLngBounds(pts).pad(pad), { maxZoom: maxZoom, paddingTopLeft: [10, topH], paddingBottomRight: [10, bottom] });
+  }
+  function pickTree(id) {
+    var t = allTrees.filter(function (x) { return String(x.tree_id) === String(id); })[0];
+    doneSearching();
+    if (!t) return;
+    mapInstance.setView([parseFloat(t.latitude), parseFloat(t.longitude)], 19);
+    openMapTreeDetail(t);
+  }
+  function pickSeg(id) {
+    var s = segIndex.filter(function (x) { return x.id === id; })[0];
+    doneSearching(); if (s) fitPts(s.pts, 19);
+  }
+  function pickZone(z) {
+    var pts = [];
+    segIndex.forEach(function (s) { if (s.sz === z) pts = pts.concat(s.pts); });
+    doneSearching(); fitPts(pts, 17);
+  }
+  function pickSpecies(name) {
+    doneSearching();
+    $('m-q').value = '';
+    msClear('species');
+    msOnChange('species', name, true);
+    document.querySelectorAll('#ms-list-species input[type=checkbox]').forEach(function (cb) { cb.checked = (cb.value === name); });
+    syncChips();
+    toast('Showing only ' + name, 'Show all', function () { msClear('species'); syncChips(); });
+  }
+
+  // ---- Log care: tap +, then the tree ----
+  var picking = false;
+  function startPicking() {
+    if (PUBLIC) return;
+    if (currentView() !== 'map') goView('map');
+    closeSheet(); closeControls(); closeTreePanel(); hideResults();
+    picking = true;
+    document.body.classList.add('m-picking');
+    $('m-hint').hidden = false;
+  }
+  function stopPicking() {
+    picking = false;
+    document.body.classList.remove('m-picking');
+    if ($('m-hint')) $('m-hint').hidden = true;
+  }
+  window.mStartPicking = function () { picking ? stopPicking() : startPicking(); };
+  function afterTreeOpened() {
+    if (!picking) return;
+    stopPicking();
+    var btn = $('mtp-care-btn');
+    if (btn && btn.style.display !== 'none' && typeof handleMapReportCareBtn === 'function') handleMapReportCareBtn();
+    else toast('Care can only be logged on CB3 trees');
+  }
+
+  // ---- Wrap the panels so only one sheet is open at a time ----
+  function wrap() {
+    var origOpen = window.openMapTreeDetail;
+    if (typeof origOpen === 'function' && !origOpen._m) {
+      window.openMapTreeDetail = function (tree) {
+        if (PHONE.matches) { closeSheet(); closeControls(); hideResults(); }
+        var r = origOpen.apply(this, arguments);
+        if (PHONE.matches) document.body.classList.add('m-panel-open');
+        afterTreeOpened();
+        return r;
+      };
+      window.openMapTreeDetail._m = true;
+    }
+    var origClose = window.closeMapTreeDetail;
+    if (typeof origClose === 'function' && !origClose._m) {
+      window.closeMapTreeDetail = function () {
+        document.body.classList.remove('m-panel-open');
+        var p = $('map-tree-panel'); if (p) p.classList.remove('m-tall');
+        return origClose.apply(this, arguments);
+      };
+      window.closeMapTreeDetail._m = true;
+    }
+    var origToggle = window.toggleMapControlsSidebar;
+    if (typeof origToggle === 'function' && !origToggle._m) {
+      window.toggleMapControlsSidebar = function () {
+        var sb = $('map-controls-sidebar');
+        if (PHONE.matches && sb && !sb.classList.contains('open')) { closeSheet(); closeTreePanel(); hideResults(); }
+        var r = origToggle.apply(this, arguments);
+        document.body.classList.toggle('m-controls-open', !!(sb && sb.classList.contains('open')));
+        syncChips();
+        return r;
+      };
+      window.toggleMapControlsSidebar._m = true;
+    }
+    // On a phone the plan sheet covers the lower half of the map, so fit the
+    // day or the block into the part that still shows.
+    var origShow = window.showWorkPlanDay;
+    if (typeof origShow === 'function' && !origShow._m) {
+      window.showWorkPlanDay = function (i, fit) {
+        var under = PHONE.matches && sheetKind === 'walks' && fit !== false;
+        var r = origShow.call(this, i, under ? false : (fit === undefined ? true : fit));
+        if (under && workplanData && workplanData.days[workplanDay]) {
+          var pts = [];
+          workplanData.days[workplanDay].stops.forEach(function (st) { st.trees.forEach(function (t) { pts.push([t[1], t[2]]); }); });
+          fitVisible(pts, 0.15, 18);
+        }
+        if (sheetKind === 'walks') renderPlan();
+        return r;
+      };
+      window.showWorkPlanDay._m = true;
+    }
+    var origStop = window.zoomToWorkPlanStop;
+    if (typeof origStop === 'function' && !origStop._m) {
+      window.zoomToWorkPlanStop = function (k) {
+        if (!(PHONE.matches && sheetKind === 'walks') || !workplanData) return origStop.apply(this, arguments);
+        var st = workplanData.days[workplanDay].stops[k];
+        if (st) fitVisible(st.trees.map(function (t) { return [t[1], t[2]]; }), 0.4, 19);
+      };
+      window.zoomToWorkPlanStop._m = true;
+    }
+    var origApply = window.applyFilters;
+    if (typeof origApply === 'function' && !origApply._m) {
+      window.applyFilters = function () {
+        var r = origApply.apply(this, arguments);
+        syncCount(); syncChips();
+        return r;
+      };
+      window.applyFilters._m = true;
+    }
+    var origSwitch = window.switchView;
+    if (typeof origSwitch === 'function' && !origSwitch._m) {
+      window.switchView = function () {
+        var r = origSwitch.apply(this, arguments);
+        syncViewClass();
+        return r;
+      };
+      window.switchView._m = true;
+    }
+  }
+
+  function bindMap() {
+    if (typeof mapInstance === 'undefined' || !mapInstance) { setTimeout(bindMap, 200); return; }
+    mapInstance.on('click', function (e) {
+      if (!picking) return;
+      var near = typeof findNearestTree === 'function' ? findNearestTree(e.latlng.lat, e.latlng.lng, 20) : null;
+      if (near) openMapTreeDetail(near.tree);
+      else toast('No tree right there. Tap a tree dot.');
+    });
+    mapInstance.on('movestart', hideResults);
+  }
+
+  function init() {
+    wrap();
+    buildChips();
+    syncCount();
+    document.addEventListener('change', function () { setTimeout(syncChips, 0); }, true);
+
+    var legend = $('planting-season-legend');
+    if (legend && legend.parentElement) legend.parentElement.classList.add('m-legend-stack');
+
+    $('m-brand').onclick = openMore;
+    $('m-menu').onclick = openMore;
+    $('m-sheet-x').onclick = closeSheet;
+    $('m-grab').onclick = function () { $('m-sheet').classList.toggle('tall'); };
+    $('m-fab').onclick = window.mStartPicking;
+    $('m-hint-x').onclick = stopPicking;
+    $('m-back').onclick = function () { goView('map'); };
+
+    var q = $('m-q'), t = null;
+    q.addEventListener('focus', function () { loadSegments(); closeSheet(); closeControls(); if (q.value.trim().length >= 2) runSearch(); });
+    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(runSearch, 120); });
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { var first = $('m-results').querySelector('.m-row'); if (first) first.click(); }
+      if (e.key === 'Escape') { q.value = ''; doneSearching(); }
+    });
+    q.addEventListener('search', function () { if (!q.value) hideResults(); });
+
+    // The tree panel's handle expands it; its first tap used to close it.
+    var panel = $('map-tree-panel');
+    if (panel) panel.addEventListener('click', function (e) {
+      if (e.target.classList && e.target.classList.contains('panel-drag-handle')) { e.stopPropagation(); }
+    }, true);
+
+    window.addEventListener('hashchange', function () { setTimeout(syncViewClass, 0); });
+    window.addEventListener('resize', measureTop);
+    syncViewClass();
+    setTimeout(measureTop, 300);
+    bindMap();
+    if (window.mInitTabs) window.mInitTabs();
+  }
+
+  window.mUI = { openSheet: openSheet, closeSheet: closeSheet, openMore: openMore, openWalks: openWalks,
+    openControls: openControls, goView: goView, currentView: currentView, isSheetOpen: function () { return sheetKind; } };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+
 </body>
 </html>
