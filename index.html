@@ -13730,5 +13730,111 @@ function raSubmitAssessmentInner() {
 })();
 </script>
 
+<!-- ========== PHONE TAB BAR (≤768px) ==========
+     Brings back the bottom tabs that were hidden in May 2026. They "never
+     worked" because (1) the sync toast at the bottom right faded out but kept
+     catching taps over the right-hand tabs, (2) every button fired on both
+     click and touchend, so a scroll that ended on the bar switched views, and
+     (3) no room was kept for the bar, so it covered the bottom of each view.
+     The toast no longer catches taps; these tabs use plain clicks, and the
+     page keeps --m-tab-h of room under every view and sheet. -->
+<style>
+  @media (max-width: 768px) {
+    #m-tabs {
+      display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+      position: fixed; z-index: 1900; left: 0; right: 0; bottom: 0; height: var(--m-tab-h);
+      padding: 0 4px env(safe-area-inset-bottom, 0px); box-sizing: border-box;
+      background: var(--bg2); border-top: 1px solid var(--border);
+      box-shadow: 0 -2px 10px rgba(46,43,35,0.06);
+    }
+    #m-tabs.m-no-fab { grid-template-columns: repeat(4, 1fr); }
+    body.ra-assess-open #m-tabs { display: none; }
+    /* The sync note sits just above the bar instead of over the tabs. */
+    body.m-tabs-on #tc-sync-status { bottom: calc(var(--m-tab-h) + 10px) !important; }
+    .m-tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      height: 62px; border: none; background: none; cursor: pointer; padding: 0; color: var(--text3);
+      font: 700 11px 'Nunito', sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    .m-tab svg { width: 24px; height: 24px; }
+    .m-tab[aria-current="page"] { color: var(--accent); }
+    .m-tab[aria-current="page"] svg { stroke-width: 2.4; }
+    .m-tab[aria-current="page"]::after {
+      content: ''; width: 18px; height: 3px; border-radius: 2px; background: var(--accent); margin-top: 1px;
+    }
+    .m-tab:not([aria-current="page"])::after { content: ''; height: 3px; margin-top: 1px; }
+    .m-tab-mid { display: flex; justify-content: center; align-items: flex-start; height: 62px; }
+    .m-tab-fab { display: grid; margin-top: -18px; border: 4px solid var(--bg2); box-sizing: content-box; width: 54px; height: 54px; }
+    /* While a sheet is up, the + drops into the bar so the sheet doesn't clip it. */
+    .m-tab-fab { transition: margin-top .2s, width .2s, height .2s; }
+    body.m-sheet-open .m-tab-fab, body.m-panel-open .m-tab-fab, body.m-controls-open .m-tab-fab { margin-top: 8px; width: 44px; height: 44px; border-width: 0; box-shadow: none; }
+    body.m-sheet-open .m-tab-fab svg, body.m-panel-open .m-tab-fab svg, body.m-controls-open .m-tab-fab svg { width: 22px; height: 22px; }
+  }
+</style>
+
+<nav id="m-tabs" aria-label="Sections" hidden>
+  <button type="button" class="m-tab" data-tab="map">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Map</button>
+  <button type="button" class="m-tab" data-tab="myblock">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-7"/><path d="M12 15c-4 0-7-3-7-7 0-1 .2-2 .5-3C9 5 12 7.5 12 11c0-3.5 3-6 6.5-6 .3 1 .5 2 .5 3 0 4-3 7-7 7z"/></svg>Tree Care</button>
+  <div class="m-tab-mid pv-hide">
+    <button type="button" class="m-tab-fab" id="m-tab-fab" aria-label="Log care on a tree">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+  <button type="button" class="m-tab" data-tab="risk">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6M10 2h4a1 1 0 0 1 1 1v1h2a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2V3a1 1 0 0 1 1-1z"/><path d="m9 13 2 2 4-4"/></svg>Health</button>
+  <button type="button" class="m-tab" data-tab="more">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
+</nav>
+
+<script>
+(function () {
+  'use strict';
+  var PHONE = window.matchMedia('(max-width: 768px)');
+  var IN_MORE = { stats: 1, calls: 1, about: 1 };
+
+  window.mSyncTabs = function (view) {
+    var bar = document.getElementById('m-tabs');
+    if (!bar || !window.mUI) return;
+    var moreOpen = window.mUI.isSheetOpen() === 'more';
+    var on = moreOpen ? 'more' : (IN_MORE[view] ? 'more' : view);
+    bar.querySelectorAll('[data-tab]').forEach(function (b) {
+      if (b.getAttribute('data-tab') === on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+  };
+
+  window.mInitTabs = function () {
+    var bar = document.getElementById('m-tabs');
+    if (!bar || !window.mUI) return;
+    bar.hidden = false;
+    if (window.PUBLIC_VIEW) bar.classList.add('m-no-fab');
+    function apply() { document.body.classList.toggle('m-tabs-on', PHONE.matches); }
+    apply();
+    if (PHONE.addEventListener) PHONE.addEventListener('change', apply);
+
+    // Plain click handlers only: a click doesn't fire when a finger scrolls or
+    // drags, so a swipe that ends on the bar no longer switches views.
+    bar.querySelectorAll('[data-tab]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-tab');
+        if (t === 'more') {
+          if (window.mUI.isSheetOpen() === 'more') window.mUI.closeSheet();
+          else window.mUI.openMore();
+          window.mSyncTabs(window.mUI.currentView());
+          return;
+        }
+        window.mUI.closeSheet();
+        window.mUI.goView(t);
+      });
+    });
+    var fab = document.getElementById('m-tab-fab');
+    if (fab) fab.addEventListener('click', function () { window.mStartPicking(); });
+    window.mSyncTabs(window.mUI.currentView());
+  };
+})();
+</script>
+
 </body>
 </html>
