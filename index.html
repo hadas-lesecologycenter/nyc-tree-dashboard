@@ -13182,9 +13182,6 @@ function raSubmitAssessmentInner() {
   <div class="m-sheet-body" id="m-sheet-body"></div>
 </section>
 
-<button type="button" id="m-fab" class="pv-hide" aria-label="Log care on a tree">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-</button>
 <div id="m-hint" hidden><span id="m-hint-text">Tap the tree you cared for</span><button type="button" id="m-hint-x" aria-label="Cancel">✕</button></div>
 <div id="m-toast" hidden role="status"></div>
 <button type="button" id="m-back">← Map</button>
@@ -13695,7 +13692,6 @@ function raSubmitAssessmentInner() {
     $('m-menu').onclick = openMore;
     $('m-sheet-x').onclick = closeSheet;
     $('m-grab').onclick = function () { $('m-sheet').classList.toggle('tall'); };
-    $('m-fab').onclick = window.mStartPicking;
     $('m-hint-x').onclick = stopPicking;
     $('m-back').onclick = function () { goView('map'); };
 
@@ -13722,7 +13718,7 @@ function raSubmitAssessmentInner() {
     if (window.mInitTabs) window.mInitTabs();
   }
 
-  window.mUI = { openSheet: openSheet, closeSheet: closeSheet, openMore: openMore, openWalks: openWalks,
+  window.mUI = { toast: toast, openSheet: openSheet, closeSheet: closeSheet, openMore: openMore, openWalks: openWalks,
     openControls: openControls, goView: goView, currentView: currentView, isSheetOpen: function () { return sheetKind; } };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
@@ -13747,7 +13743,6 @@ function raSubmitAssessmentInner() {
       background: var(--bg2); border-top: 1px solid var(--border);
       box-shadow: 0 -2px 10px rgba(46,43,35,0.06);
     }
-    #m-tabs.m-no-fab { grid-template-columns: repeat(4, 1fr); }
     body.ra-assess-open #m-tabs { display: none; }
     /* The sync note sits just above the bar instead of over the tabs. */
     body.m-tabs-on #tc-sync-status { bottom: calc(var(--m-tab-h) + 10px) !important; }
@@ -13763,12 +13758,22 @@ function raSubmitAssessmentInner() {
       content: ''; width: 18px; height: 3px; border-radius: 2px; background: var(--accent); margin-top: 1px;
     }
     .m-tab:not([aria-current="page"])::after { content: ''; height: 3px; margin-top: 1px; }
+    /* Centre button: find me on the map. Same as the old ⊕ button, which it replaces on phones. */
+    body.m-tabs-on .geo-button-container { display: none !important; }
     .m-tab-mid { display: flex; justify-content: center; align-items: flex-start; height: 62px; }
-    .m-tab-fab { display: grid; margin-top: -18px; border: 4px solid var(--bg2); box-sizing: content-box; width: 54px; height: 54px; }
-    /* While a sheet is up, the + drops into the bar so the sheet doesn't clip it. */
-    .m-tab-fab { transition: margin-top .2s, width .2s, height .2s; }
-    body.m-sheet-open .m-tab-fab, body.m-panel-open .m-tab-fab, body.m-controls-open .m-tab-fab { margin-top: 8px; width: 44px; height: 44px; border-width: 0; box-shadow: none; }
-    body.m-sheet-open .m-tab-fab svg, body.m-panel-open .m-tab-fab svg, body.m-controls-open .m-tab-fab svg { width: 22px; height: 22px; }
+    .m-locate {
+      display: grid; place-items: center; margin-top: -18px; width: 54px; height: 54px; box-sizing: content-box;
+      border-radius: 50%; border: 4px solid var(--bg2); padding: 0; cursor: pointer; background: var(--bg2); color: var(--accent);
+      box-shadow: 0 3px 12px rgba(46,43,35,0.22), inset 0 0 0 2px var(--accent);
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: margin-top .2s, width .2s, height .2s;
+    }
+    .m-locate svg { width: 26px; height: 26px; }
+    .m-locate:active { transform: scale(0.94); }
+    .m-locate.on { background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(56,95,68,0.4); }
+    .m-locate.busy svg { animation: m-pulse 1s ease-in-out infinite; }
+    @keyframes m-pulse { 50% { opacity: .35; } }
+    /* While a sheet is up, it drops into the bar so the sheet doesn't clip it. */
+    body.m-sheet-open .m-locate, body.m-panel-open .m-locate, body.m-controls-open .m-locate { margin-top: 8px; width: 44px; height: 44px; border-width: 0; }
   }
 </style>
 
@@ -13777,9 +13782,9 @@ function raSubmitAssessmentInner() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Map</button>
   <button type="button" class="m-tab" data-tab="myblock">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-7"/><path d="M12 15c-4 0-7-3-7-7 0-1 .2-2 .5-3C9 5 12 7.5 12 11c0-3.5 3-6 6.5-6 .3 1 .5 2 .5 3 0 4-3 7-7 7z"/></svg>Tree Care</button>
-  <div class="m-tab-mid pv-hide">
-    <button type="button" class="m-tab-fab" id="m-tab-fab" aria-label="Log care on a tree">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  <div class="m-tab-mid">
+    <button type="button" class="m-locate" id="m-locate" aria-label="Show where I am" title="Show where I am">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5"/></svg>
     </button>
   </div>
   <button type="button" class="m-tab" data-tab="risk">
@@ -13809,7 +13814,6 @@ function raSubmitAssessmentInner() {
     var bar = document.getElementById('m-tabs');
     if (!bar || !window.mUI) return;
     bar.hidden = false;
-    if (window.PUBLIC_VIEW) bar.classList.add('m-no-fab');
     function apply() { document.body.classList.toggle('m-tabs-on', PHONE.matches); }
     apply();
     if (PHONE.addEventListener) PHONE.addEventListener('change', apply);
@@ -13829,10 +13833,59 @@ function raSubmitAssessmentInner() {
         window.mUI.goView(t);
       });
     });
-    var fab = document.getElementById('m-tab-fab');
-    if (fab) fab.addEventListener('click', function () { window.mStartPicking(); });
+    var loc = document.getElementById('m-locate');
+    if (loc) loc.addEventListener('click', locate);
     window.mSyncTabs(window.mUI.currentView());
   };
+
+  // Locate: the first tap starts following your location and centres the map
+  // on you (the dashboard's own requestUserLocation). Later taps bring the map
+  // back to you; a tap while the map is already on you stops following.
+  var waitTimer = null;
+  function locate() {
+    var btn = document.getElementById('m-locate');
+    if (window.mUI.currentView() !== 'map') window.mUI.goView('map');
+    window.mUI.closeSheet();
+    if (!navigator.geolocation) { window.mUI.toast('This browser can’t share your location'); return; }
+    var following = typeof geolocationWatcher !== 'undefined' && geolocationWatcher !== null;
+    var here = (typeof userLocationMarker !== 'undefined' && userLocationMarker) ? userLocationMarker.getLatLng() : null;
+    if (following && here) {
+      var c = mapInstance.getCenter();
+      if (mapInstance.distance(c, here) < 15 && mapInstance.getZoom() >= 17) {
+        requestUserLocation();              // toggles the watcher off
+        if (userLocationMarker) { mapInstance.removeLayer(userLocationMarker); userLocationMarker = null; }
+        if (typeof userAccuracyCircle !== 'undefined' && userAccuracyCircle) { mapInstance.removeLayer(userAccuracyCircle); userAccuracyCircle = null; }
+        sync(); window.mUI.toast('Stopped showing your location');
+        return;
+      }
+      mapInstance.setView(here, Math.max(mapInstance.getZoom(), 17));
+      return;
+    }
+    if (following) return;                 // still waiting for the first fix
+    if (userLocationMarker) { mapInstance.removeLayer(userLocationMarker); userLocationMarker = null; }
+    requestUserLocation();
+    btn.classList.add('busy');
+    clearTimeout(waitTimer);
+    var started = Date.now();
+    (function poll() {
+      if (userLocationMarker) { sync(); return; }
+      if (geolocationWatcher === null) {    // the dashboard gave up (denied, unavailable or timed out)
+        sync();
+        window.mUI.toast('Couldn’t find your location. Check that location is allowed for this site.');
+        return;
+      }
+      if (Date.now() - started > 15000) { sync(); return; }
+      waitTimer = setTimeout(poll, 300);
+    })();
+  }
+  function sync() {
+    var btn = document.getElementById('m-locate');
+    if (!btn) return;
+    btn.classList.remove('busy');
+    var on = typeof geolocationWatcher !== 'undefined' && geolocationWatcher !== null && !!userLocationMarker;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
 })();
 </script>
 
