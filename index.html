@@ -12928,6 +12928,87 @@ function raSubmitAssessmentInner() {
   :root { --m-tab-h: 0px; --m-top-h: 112px; }
   #m-top, #m-sheet, #m-hint, #m-toast, #m-fab, #m-back, #m-tabs { display: none; }
 
+  /* Bar, chips, search results and toast: the same at every width */
+    /* Top bar */
+  body.m-view-map #m-top { display: grid; }
+  #m-top {
+    position: fixed; z-index: 1500; left: 0; right: 0; top: 0; gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none;
+  }
+  #m-top > * { pointer-events: auto; }
+  .m-bar {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 14px;
+    padding: 5px 5px 5px 6px; box-shadow: 0 4px 16px rgba(46,43,35,0.14);
+  }
+  .m-brand {
+    flex: none; display: flex; align-items: center; gap: 5px; border: none; cursor: pointer;
+    background: rgba(74,124,89,0.12); color: var(--accent); border-radius: 10px; padding: 0; width: 38px; height: 38px; justify-content: center;
+    font: 700 14px/1 'Lora', serif; -webkit-tap-highlight-color: transparent;
+  }
+  .m-brand span { font-size: 20px; line-height: 1; }
+  .m-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--text3); }
+  .m-search svg { width: 18px; height: 18px; flex: none; }
+  .m-search input {
+    flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text);
+    font: 600 16px 'Nunito', sans-serif; padding: 7px 0;
+  }
+  .m-search input::placeholder { color: var(--text3); font-weight: 500; }
+  .m-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+  .m-count {
+    flex: none; font: 700 12px 'Nunito', sans-serif; color: var(--text2); background: var(--bg3);
+    border-radius: 999px; padding: 4px 9px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .m-menu-btn {
+    flex: none; width: 38px; height: 38px; border-radius: 10px; border: none; background: var(--bg3);
+    color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0;
+  }
+  .m-menu-btn svg { width: 20px; height: 20px; }
+  body.m-tabs-on .m-menu-btn { display: none; }
+
+  /* Chips */
+  .m-chips { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 1px 1px 6px; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+  .m-chips::-webkit-scrollbar { display: none; }
+  .m-chip {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer;
+    border: 1px solid var(--border2); background: var(--bg2); color: var(--text);
+    border-radius: 999px; padding: 6px 12px 6px 9px; min-height: 34px;
+    font: 600 13px 'Nunito', sans-serif; box-shadow: 0 2px 6px rgba(46,43,35,0.1);
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .m-chip .e { font-size: 14px; line-height: 1; }
+  .m-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .m-chip.m-chip-filters { background: var(--text); border-color: var(--text); color: var(--bg2); }
+  .m-chip .m-badge { background: var(--bg2); color: var(--text); border-radius: 999px; padding: 0 6px; font-size: 11px; }
+
+  /* Search results */
+  .m-results {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; max-height: 52vh; overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(46,43,35,0.16); padding: 6px; overscroll-behavior: contain;
+  }
+  .m-results[hidden] { display: none; }
+  .m-res-group { font: 700 10px 'Nunito', sans-serif; color: var(--text3); text-transform: uppercase; letter-spacing: .08em; padding: 8px 8px 4px; }
+  .m-row {
+    display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; width: 100%;
+    text-align: left; background: none; border: none; border-radius: 10px; padding: 8px; cursor: pointer;
+    font-family: 'Nunito', sans-serif; color: var(--text); -webkit-tap-highlight-color: transparent;
+  }
+  .m-row:active { background: var(--bg3); }
+  .m-row .ic { width: 34px; height: 34px; border-radius: 50%; background: var(--bg3); display: grid; place-items: center; font-size: 16px; }
+  .m-row b { display: block; font-size: 14px; font-weight: 700; line-height: 1.25; }
+  .m-row small { display: block; font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .m-row .go { color: var(--text3); font-size: 18px; }
+  .m-empty { color: var(--text2); font: 600 13px 'Nunito', sans-serif; padding: 14px 10px; text-align: center; }
+
+  #m-toast:not([hidden]) {
+    display: flex; position: fixed; z-index: 2600; left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--m-tab-h) + 90px); width: max-content; max-width: calc(100% - 32px); align-items: center; gap: 12px;
+    background: var(--text); color: var(--bg2); border-radius: 12px; padding: 10px 14px;
+    font: 600 14px 'Nunito', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+  }
+  #m-toast button { border: none; background: none; color: #a8d5b4; font: 800 14px 'Nunito', sans-serif; cursor: pointer; padding: 4px; }
+
+
   @media (max-width: 768px) {
     body { height: 100vh; height: 100dvh; }
     body.m-tabs-on { --m-tab-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
@@ -12941,77 +13022,6 @@ function raSubmitAssessmentInner() {
     #mobile-view-fab { display: none !important; }
     .geo-button-container { bottom: calc(var(--m-tab-h) + 16px); }
     .leaflet-bottom.leaflet-right .leaflet-control-attribution { font-size: 9px; }
-
-    /* Top bar */
-    body.m-view-map #m-top { display: grid; }
-    #m-top {
-      position: fixed; z-index: 1500; left: 0; right: 0; top: 0; gap: 8px;
-      padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none;
-    }
-    #m-top > * { pointer-events: auto; }
-    .m-bar {
-      display: flex; align-items: center; gap: 8px; min-width: 0;
-      background: var(--bg2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 5px 5px 5px 6px; box-shadow: 0 4px 16px rgba(46,43,35,0.14);
-    }
-    .m-brand {
-      flex: none; display: flex; align-items: center; gap: 5px; border: none; cursor: pointer;
-      background: rgba(74,124,89,0.12); color: var(--accent); border-radius: 10px; padding: 0; width: 38px; height: 38px; justify-content: center;
-      font: 700 14px/1 'Lora', serif; -webkit-tap-highlight-color: transparent;
-    }
-    .m-brand span { font-size: 20px; line-height: 1; }
-    .m-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--text3); }
-    .m-search svg { width: 18px; height: 18px; flex: none; }
-    .m-search input {
-      flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text);
-      font: 600 16px 'Nunito', sans-serif; padding: 7px 0;
-    }
-    .m-search input::placeholder { color: var(--text3); font-weight: 500; }
-    .m-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-    .m-count {
-      flex: none; font: 700 12px 'Nunito', sans-serif; color: var(--text2); background: var(--bg3);
-      border-radius: 999px; padding: 4px 9px; font-variant-numeric: tabular-nums; white-space: nowrap;
-    }
-    .m-menu-btn {
-      flex: none; width: 38px; height: 38px; border-radius: 10px; border: none; background: var(--bg3);
-      color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0;
-    }
-    .m-menu-btn svg { width: 20px; height: 20px; }
-    body.m-tabs-on .m-menu-btn { display: none; }
-
-    /* Chips */
-    .m-chips { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 1px 1px 6px; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
-    .m-chips::-webkit-scrollbar { display: none; }
-    .m-chip {
-      flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer;
-      border: 1px solid var(--border2); background: var(--bg2); color: var(--text);
-      border-radius: 999px; padding: 6px 12px 6px 9px; min-height: 34px;
-      font: 600 13px 'Nunito', sans-serif; box-shadow: 0 2px 6px rgba(46,43,35,0.1);
-      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-    }
-    .m-chip .e { font-size: 14px; line-height: 1; }
-    .m-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .m-chip.m-chip-filters { background: var(--text); border-color: var(--text); color: var(--bg2); }
-    .m-chip .m-badge { background: var(--bg2); color: var(--text); border-radius: 999px; padding: 0 6px; font-size: 11px; }
-
-    /* Search results */
-    .m-results {
-      background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; max-height: 52vh; overflow-y: auto;
-      box-shadow: 0 8px 24px rgba(46,43,35,0.16); padding: 6px; overscroll-behavior: contain;
-    }
-    .m-results[hidden] { display: none; }
-    .m-res-group { font: 700 10px 'Nunito', sans-serif; color: var(--text3); text-transform: uppercase; letter-spacing: .08em; padding: 8px 8px 4px; }
-    .m-row {
-      display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; width: 100%;
-      text-align: left; background: none; border: none; border-radius: 10px; padding: 8px; cursor: pointer;
-      font-family: 'Nunito', sans-serif; color: var(--text); -webkit-tap-highlight-color: transparent;
-    }
-    .m-row:active { background: var(--bg3); }
-    .m-row .ic { width: 34px; height: 34px; border-radius: 50%; background: var(--bg3); display: grid; place-items: center; font-size: 16px; }
-    .m-row b { display: block; font-size: 14px; font-weight: 700; line-height: 1.25; }
-    .m-row small { display: block; font-size: 12px; color: var(--text2); margin-top: 1px; }
-    .m-row .go { color: var(--text3); font-size: 18px; }
-    .m-empty { color: var(--text2); font: 600 13px 'Nunito', sans-serif; padding: 14px 10px; text-align: center; }
 
     /* Legends sit under the top bar and above the bottom buttons */
     .m-legend-stack { top: calc(var(--m-top-h) + 4px) !important; right: 10px !important; }
@@ -13140,13 +13150,6 @@ function raSubmitAssessmentInner() {
       font: 700 14px 'Nunito', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
     }
     #m-hint button { width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--bg2); color: var(--text); font-size: 13px; cursor: pointer; }
-    #m-toast:not([hidden]) {
-      display: flex; position: fixed; z-index: 2600; left: 50%; transform: translateX(-50%);
-      bottom: calc(var(--m-tab-h) + 90px); width: max-content; max-width: calc(100% - 32px); align-items: center; gap: 12px;
-      background: var(--text); color: var(--bg2); border-radius: 12px; padding: 10px 14px;
-      font: 600 14px 'Nunito', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
-    }
-    #m-toast button { border: none; background: none; color: #a8d5b4; font: 800 14px 'Nunito', sans-serif; cursor: pointer; padding: 4px; }
 
     /* Back to the map from another view, until the tab bar is on */
     body:not(.m-view-map):not(.m-tabs-on) #m-back { display: inline-flex; }
@@ -13296,7 +13299,7 @@ function raSubmitAssessmentInner() {
         cb.click();
         syncChips();
         var def = CHIPS.filter(function (c) { return c.id === btn.getAttribute('data-cb'); })[0];
-        if (def && def.sheet === 'walks' && cb.checked) openWalks();
+        if (def && def.sheet === 'walks' && cb.checked && PHONE.matches) openWalks();
       };
     });
     syncChips();
@@ -13595,7 +13598,7 @@ function raSubmitAssessmentInner() {
       window.openMapTreeDetail = function (tree) {
         if (PHONE.matches) { closeSheet(); closeControls(); hideResults(); }
         var r = origOpen.apply(this, arguments);
-        if (PHONE.matches) document.body.classList.add('m-panel-open');
+        document.body.classList.add('m-panel-open');
         afterTreeOpened();
         return r;
       };
@@ -13886,6 +13889,104 @@ function raSubmitAssessmentInner() {
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
+})();
+</script>
+
+<!-- ========== ONE LOOK AT EVERY WIDTH ==========
+     The phone layout's style (rounded cards with soft shadows, pill buttons,
+     the floating search bar and layer chips) carried over to the desktop
+     layout, the other views, the panels and the forms. Same colours and fonts. -->
+<style>
+  /* Pills, cards and fields everywhere */
+  .nav-btn { border-radius: 999px; border-color: var(--border); background: var(--bg2); padding: 7px 14px; font-weight: 700; font-size: 12.5px; }
+  .nav-btn:hover { border-color: var(--border2); background: var(--bg); }
+  .nav-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .toggle-btn { border-radius: 999px; background: var(--bg2); border-color: var(--border2); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(46,43,35,0.08); }
+  .toggle-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .toggle-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stat-card, .chart-card { border-radius: 16px; box-shadow: 0 2px 10px rgba(46,43,35,0.06); }
+  .stat-card::before { border-radius: 16px 16px 0 0; }
+  .cp-field select, .ms-btn, .ms-search, .filter-bar select { border-radius: 10px; }
+  .ms-pop { border-radius: 14px; box-shadow: 0 8px 24px rgba(46,43,35,0.16); }
+  .leaflet-popup-content-wrapper { border-radius: 14px; }
+  #planting-season-legend, #subzone-ej-legend, #coolest-blocks-legend, #tree-guards-legend {
+    border-radius: 14px !important; background: var(--bg2) !important; border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(46,43,35,0.12) !important; color: var(--text) !important;
+  }
+  #map .leaflet-control-zoom { border: 1px solid var(--border) !important; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(46,43,35,0.12); }
+  #map .leaflet-control-zoom a { background: var(--bg2); color: var(--text); border-color: var(--border); width: 34px; height: 34px; line-height: 34px; }
+  .map-sidebar-close-btn, #mtp-close, .close-btn { border-radius: 50% !important; background: var(--bg3) !important; }
+
+  /* Forms and dialogs */
+  #token-setup-modal > div, #needs-care-modal > div, #stewarded-modal > div, #tree-guard-modal > div, #missing-modal > div,
+  #manual-care-modal > div, #add-goal-modal > div, #reserve-tree-modal > div, #ra-assess-modal > div, #ra-confirm-modal > div {
+    border-radius: 18px !important; background: var(--bg2) !important; border: 1px solid var(--border);
+    box-shadow: 0 16px 48px rgba(46,43,35,0.28) !important;
+  }
+  #nominate-modal > div, #dismiss-modal > div, #round-mark-modal > div {
+    border-radius: 18px 18px 0 0 !important; background: var(--bg2) !important; box-shadow: 0 -8px 28px rgba(46,43,35,0.2) !important;
+  }
+  [id$="-modal"] input:not([type=checkbox]):not([type=radio]), [id$="-modal"] select, [id$="-modal"] textarea { border-radius: 10px !important; }
+  [id$="-modal"] button, #map-tree-panel button, #ra-tree-panel button { border-radius: 12px !important; }
+
+  /* Desktop: map and controls as floating cards, search bar and chips over the map */
+  @media (min-width: 769px) {
+    header { box-shadow: none; }
+    #map-view > div:first-child { padding: 12px; gap: 12px; background: var(--bg); }
+    #map-controls-sidebar {
+      border: 1px solid var(--border) !important; border-radius: 18px;
+      box-shadow: 0 4px 18px rgba(46,43,35,0.1);
+    }
+    #map-controls-sidebar > div:first-child { padding: 16px 18px 12px !important; }
+    /* Tree Care and Health Assessment: the same floating cards */
+    #myblock-view .myblock-inner, #ra-map-container { padding: 12px; gap: 12px; background: var(--bg); }
+    #myblock-sidebar, #ra-sidebar, .m-card-pane {
+      border: 1px solid var(--border) !important; border-radius: 18px; overflow: hidden;
+      box-shadow: 0 4px 18px rgba(46,43,35,0.1);
+    }
+    .m-map-card { border-radius: 18px; border: 1px solid var(--border); box-shadow: 0 4px 18px rgba(46,43,35,0.1); }
+    #map-tree-panel {
+      top: 12px !important; right: 12px !important; bottom: 12px !important; width: 320px !important;
+      border: 1px solid var(--border) !important; border-radius: 18px; box-shadow: 0 8px 28px rgba(46,43,35,0.18) !important;
+    }
+    #m-top {
+      position: absolute; top: 12px; left: 12px; right: auto; width: min(780px, calc(100% - 250px));
+      padding: 0; z-index: 1002;
+    }
+    body.m-panel-open #m-top { width: min(780px, calc(100% - 360px)); }
+    #m-top .m-brand, #m-top .m-menu-btn, #m-chip-filters { display: none; }
+    .m-bar { padding: 5px 5px 5px 12px; }
+    .m-chips { margin: 0; padding: 0 0 6px; flex-wrap: wrap; overflow: visible; }
+    .m-results { max-height: 60vh; }
+    #m-toast:not([hidden]) { position: absolute; bottom: 24px; }
+    /* Zoom buttons sit bottom-left, above the locate button, clear of the bar */
+    .m-map-card .leaflet-top.leaflet-left { top: auto; bottom: 76px; }
+    .m-map-card .leaflet-top.leaflet-left .leaflet-control { margin-top: 0; margin-left: 16px; }
+  }
+</style>
+<script>
+(function () {
+  'use strict';
+  function place() {
+    var map = document.getElementById('map'), top = document.getElementById('m-top');
+    if (!map || !top) return;
+    var card = map.parentElement;
+    card.classList.add('m-map-card');
+    if (top.parentElement !== card) card.appendChild(top);
+    ['myblock-sidebar', 'ra-sidebar'].forEach(function (id) {
+      var el = document.getElementById(id), n = el && el.nextElementSibling;
+      while (n && /backdrop/.test(n.id || '')) n = n.nextElementSibling;
+      if (n && !/panel/.test(n.id || '')) n.classList.add('m-card-pane');
+    });
+    var toast = document.getElementById('m-toast');
+    if (toast && toast.parentElement !== card) card.appendChild(toast);
+    (function fit(n) {
+      if (typeof mapInstance !== 'undefined' && mapInstance) mapInstance.invalidateSize();
+      else if (n < 50) setTimeout(function () { fit(n + 1); }, 200);
+    })(0);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', place);
+  else place();
 })();
 </script>
 
