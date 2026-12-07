@@ -30,22 +30,22 @@
  "growth_increments": 1316,
  "estimates": {
   "by_source": {
-   "c2015m": 818,
-   "c2005": 798,
-   "c2005m": 290,
-   "dbh": 3936,
-   "c2015": 1764,
-   "c1995": 1606,
-   "new": 1268,
-   "dbh>": 1162,
-   "c2015>": 46,
+   "c2015": 1766,
+   "c2005m": 291,
+   "c1995": 1604,
+   "dbh": 4025,
+   "c2015m": 817,
+   "dbh>": 1160,
+   "c2005": 797,
+   "new": 1181,
+   "c1995>": 10,
    "c2005>": 10,
-   "c1995>": 10
+   "c2015>": 47
   },
   "by_confidence": {
-   "medium": 2415,
-   "high": 2618,
-   "low": 6675
+   "high": 2620,
+   "medium": 2412,
+   "low": 6676
   },
   "living_without_date_or_dbh": 17
  },
@@ -59,11 +59,11 @@
   "dbh": "Current diameter and species growth rate only"
  },
  "checks": {
-  "trees_planted_2017_or_later_matched_to_2015_census": "18 of 2242 \u2014 these are false matches",
+  "trees_planted_2017_or_later_matched_to_2015_census": "16 of 2242 \u2014 these are false matches",
   "trees_planted_2007_or_later_matched_to_2005_census": "5 of 2431 dated trees \u2014 false matches",
   "first_seen_trees_whose_size_fits_planting_since_previous_census": {
-   "2006-2015": "2048 of 3433 (60%); the rest are labelled c\u2026m",
-   "1996-2005": "788 of 1350 (58%); the rest are labelled c\u2026m"
+   "1996-2005": "788 of 1350 (58%); the rest are labelled c\u2026m",
+   "2006-2015": "2048 of 3433 (60%); the rest are labelled c\u2026m"
   },
   "years_apart_when_dated_from_each_of_two_censuses": {
    "1995 vs 2005": {
