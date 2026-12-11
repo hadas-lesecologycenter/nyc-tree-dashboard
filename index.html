@@ -1818,6 +1818,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <span style="font-size:11px;color:var(--text2);flex:1">Tier 1 — DBH ≥ 6" or planted pre-2020</span>
               <span id="tier-count-1" style="font-size:10px;font-weight:700;color:#2e8b57;min-width:28px;text-align:right"></span>
             </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:7px;height:7px;border:1.5px solid #1a1a1a;border-radius:50%;flex-shrink:0"></div>
+              <span style="font-size:11px;color:var(--text2);flex:1">Dark ring: NYC Parks risk 9–12. Zoom in close to also see 6–8.</span>
+            </div>
           </div>
         </div>
 
@@ -1953,6 +1957,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <input type="checkbox" id="layer-winter-walk" data-layer="winter-walk" onchange="toggleWinterWalkFromPanel(this)">
             🚶 Winter Tree Walk, Dec 20
           </label>
+          <label class="cp-chk">
+            <input type="checkbox" id="layer-risk-rings" data-layer="risk-rings" onchange="toggleRiskRingsFromPanel(this)">
+            ⭕ NYC Parks risk rings
+          </label>
+          <div class="risk-ring-legend" style="display:none;margin:2px 0 6px 22px;font-size:9px;color:var(--text3);line-height:1.4">
+            <span style="display:inline-block;width:9px;height:9px;border:1.5px solid #1a1a1a;border-radius:50%;vertical-align:-1px;margin-right:4px"></span>Ring = NYC Parks risk score 6–12, at every zoom.
+          </div>
           <label class="cp-chk">
             <input type="checkbox" id="layer-subzones" onchange="toggleSubzonesFromPanel()">
             🧭 Sub-Zones
@@ -4244,6 +4255,31 @@ function updateMap() {
     m.addTo(markersLayer);
   });
 
+  // NYC Parks risk rings: a thin dark ring over the tree's own color, so the
+  // tier colors stay as they are. In the tier view they're always on: 9-12 at
+  // every zoom, 6-8 only zoomed in close. The risk rings layer shows 6-12 at
+  // every zoom, in any view.
+  hookRiskRingZoom();
+  if (riskRingsVisible || priorityMode) {
+    const showMid = riskRingsVisible || mapInstance.getZoom() >= RISK_RING_MID_ZOOM;
+    filteredTrees.forEach(tree => {
+      const band = cityRiskBand(tree);
+      if (band !== 'high' && !(showMid && band === 'mid')) return;
+      const lat = parseFloat(tree.latitude || tree.lat);
+      const lng = parseFloat(tree.longitude || tree.lng || tree.lon);
+      if (!lat || !lng || isNaN(lat) || isNaN(lng)) return;
+      L.circleMarker([lat, lng], {
+        renderer,
+        interactive: false,
+        radius: getMarkerSize(tree) / 2 + 2.5,
+        fill: false,
+        color: '#1a1a1a',
+        weight: 1.5,
+        opacity: 0.9
+      }).addTo(markersLayer);
+    });
+  }
+
   // Render empty planting beds (Retired/Stump positions) when toggled on
   const beds = districtShown.size ? emptyBeds.concat(shownDistrictEmptyBeds()) : emptyBeds;
   if (emptyBedsVisible && beds.length) {
@@ -5690,6 +5726,39 @@ function setWinterWalk(show, fit) {
 
 function toggleWinterWalkFromPanel(input) {
   setWinterWalk(!!(input && input.checked), true);
+}
+
+// ========== NYC PARKS RISK RINGS LAYER ==========
+// Drawn inside updateMap over the tree markers. The layer is off by default;
+// the tier view's own 9-12 rings (6-8 zoomed in) are always on.
+let riskRingsVisible = false;
+const RISK_RING_MID_ZOOM = 17; // about a few blocks across
+let _riskRingZoomHooked = false, _riskRingMidShown = null;
+
+// Redraw only when the zoom crosses the 6-8 threshold in the tier view.
+function hookRiskRingZoom() {
+  if (!mapInstance) return;
+  _riskRingMidShown = mapInstance.getZoom() >= RISK_RING_MID_ZOOM;
+  if (_riskRingZoomHooked) return;
+  _riskRingZoomHooked = true;
+  mapInstance.on('zoomend', () => {
+    const mid = mapInstance.getZoom() >= RISK_RING_MID_ZOOM;
+    if (mid === _riskRingMidShown) return;
+    _riskRingMidShown = mid;
+    if (priorityMode && !riskRingsVisible && !window._viewModeNone) updateMap();
+  });
+}
+
+function setRiskRings(show) {
+  riskRingsVisible = !!show;
+  // The box and its legend exist twice (hidden original + visible copy).
+  document.querySelectorAll('input[data-layer="risk-rings"]').forEach(el => { el.checked = riskRingsVisible; });
+  document.querySelectorAll('.risk-ring-legend').forEach(el => { el.style.display = riskRingsVisible ? '' : 'none'; });
+  updateMap();
+}
+
+function toggleRiskRingsFromPanel(input) {
+  setRiskRings(!!(input && input.checked));
 }
 
 // ========== DEC GRANT TREE GUARDS LAYER ==========
@@ -13417,6 +13486,7 @@ function raSubmitAssessmentInner() {
   var CHIPS = [
     { id: 'layer-workplan', e: '📅', t: '2027 plan', pv: true, sheet: 'walks' },
     { id: 'layer-winter-walk', e: '🚶', t: 'Winter walk' },
+    { id: 'layer-risk-rings', e: '⭕', t: 'Risk rings' },
     { id: 'f-care-needed', e: '🔧', t: 'Care needed', pv: true },
     { id: 'f-cared-for', e: '💧', t: 'Cared for', pv: true },
     { id: 'f-planted', e: '🌷', t: 'Planted' },
@@ -14178,7 +14248,8 @@ function raSubmitAssessmentInner() {
     dotGreen: '<circle cx="12" cy="12" r="7" fill="#4a7c59" stroke="none"/>',
     dotYellow: '<circle cx="12" cy="12" r="7" fill="#d9a521" stroke="none"/>',
     dotRed: '<circle cx="12" cy="12" r="7" fill="#b5412e" stroke="none"/>',
-    dotBlack: '<circle cx="12" cy="12" r="7" fill="#2e2b23" stroke="none"/>'
+    dotBlack: '<circle cx="12" cy="12" r="7" fill="#2e2b23" stroke="none"/>',
+    ring: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none" opacity=".35"/><circle cx="12" cy="12" r="9"/>'
   };
   var E = {
     '🛡': 'shield', '📅': 'calendar', '🌱': 'sprout', '⚠': 'alert', '🌿': 'sprig', '🔧': 'wrench', '🌳': 'tree',
@@ -14190,7 +14261,7 @@ function raSubmitAssessmentInner() {
     '⚫': 'dotBlack', '🕳': 'hole', '🚫': 'ban', '📝': 'note', '🎨': 'palette', '🛣': 'road', '🔑': 'key',
     '🐀': 'critter', '🪧': 'sign', '⬜': 'square', '⚒': 'pick', '⛏': 'pick', '➕': 'plus', '🧰': 'toolbox',
     '🚩': 'flag', '🏁': 'finish', '❌': 'xcircle', '🪣': 'bucket', '✨': 'sparkle', '🛠': 'tools', '🔗': 'link', 'ℹ': 'info',
-    '✕': 'close', '✓': 'tick', '⊕': 'locate', '⊗': 'locateOn'
+    '✕': 'close', '✓': 'tick', '⊕': 'locate', '⊗': 'locateOn', '⭕': 'ring'
   };
   var keys = Object.keys(E).sort(function (a, b) { return b.length - a.length; });
   var RE = new RegExp('(' + keys.join('|') + ')\\uFE0F?', 'g');
