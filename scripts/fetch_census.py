@@ -56,6 +56,13 @@ DROP_FIELDS = {
     'updateddate',
 }
 
+# NYC Parks' risk rating from the tree's most recent Level 2 risk assessment:
+# the sum of Failure + ImpactTarget + Consequence (each 1-4), so 3-12, higher
+# means more risk. The data dictionary says 0, 1 and 2 mean "no rating", so
+# those are dropped. Kept as two short keys to add as little as possible to
+# the payload: 'risk' (int) and 'risk_date' (YYYY-MM-DD).
+RISK_MIN, RISK_MAX = 3, 12
+
 # CB3 NTA names — confirmed from existing census data (most precise filter)
 CB3_NTA_NAMES = ('Lower East Side', 'East Village', 'Chinatown')
 
@@ -271,6 +278,28 @@ def parse_wkt_point(wkt):
         return None, None
 
 
+def parse_risk(row):
+    """Return (risk 3-12 or None, 'YYYY-MM-DD' or None) from a Forestry row.
+
+    SODA gives the date as '2023-05-02T00:00:00.000'; the CSV export as
+    '05/02/2023 12:00:00 AM'. Both are handled.
+    """
+    raw = str(row.get('riskrating') or '').strip()
+    try:
+        risk = int(float(raw))
+    except ValueError:
+        return None, None
+    if not (RISK_MIN <= risk <= RISK_MAX):
+        return None, None
+    d = str(row.get('riskratingdate') or '').strip()
+    date = None
+    if len(d) >= 10 and d[4] == '-' and d[7] == '-':
+        date = d[:10]
+    elif len(d) >= 10 and d[2] == '/' and d[5] == '/':
+        date = f'{d[6:10]}-{d[0:2]}-{d[3:5]}'
+    return risk, date
+
+
 def normalise_forestry(row):
     """Normalise a Forestry Tree Points row to 2015-census field names."""
     out = {}
@@ -295,6 +324,15 @@ def normalise_forestry(row):
         latin, common = sc.split(' - ', 1)
         out['spc_latin'] = latin.strip()
         out['spc_common'] = common.strip()
+
+    # City risk rating → 'risk' / 'risk_date' (dropped when 0-2 or blank)
+    risk, risk_date = parse_risk(row)
+    out.pop('riskrating', None)
+    out.pop('riskratingdate', None)
+    if risk is not None:
+        out['risk'] = risk
+        if risk_date:
+            out['risk_date'] = risk_date
 
     # Normalise health/condition values
     h = (out.get('health') or '').lower()
@@ -585,6 +623,11 @@ def main():
     dated = count_with_planting_date(trees)
     print(f'\nSaved {len(trees)} trees ({size_kb:.0f} KB) to {out_path}')
     print(f'  {dated} trees carry a planting date')
+    rated = [t for t in trees if t.get('risk')]
+    live_street = [t for t in rated if t.get('tree_type') != 'park'
+                   and (t.get('status') or '').lower() not in ('retired', 'stump')]
+    print(f'  {len(rated)} trees carry an NYC Parks risk rating '
+          f'({len(live_street)} street trees, not retired)')
     print(f'Source: {source}')
 
 

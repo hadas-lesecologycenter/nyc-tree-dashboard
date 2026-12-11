@@ -1766,6 +1766,37 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <input type="radio" name="view-mode" id="view-mode-category" value="category" onchange="setViewMode('category')">
             📅 Reservation category
           </label>
+          <label class="cp-radio">
+            <input type="radio" name="view-mode" id="view-mode-cityrisk" value="cityrisk" onchange="setViewMode('cityrisk')">
+            ⚠️ NYC Parks risk score
+          </label>
+        </div>
+
+        <div class="cp-section cp-cityrisk-info" style="display:none">
+          <div class="cp-label">NYC Parks Risk Score</div>
+          <p class="cp-hint">From the tree's latest NYC Parks risk inspection: failure + target + consequence, each 1–4, so 3 to 12. Higher means more risk. This is the City's score, not our Health Assessment.</p>
+          <div style="display:flex;flex-direction:column;gap:5px;margin-top:10px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:10px;height:10px;border-radius:50%;background:#b3261e;flex-shrink:0"></div>
+              <span style="font-size:11px;color:var(--text2);flex:1">Score 9–12</span>
+              <span class="cityrisk-count" data-band="high" style="font-size:10px;font-weight:700;color:#b3261e;min-width:28px;text-align:right"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:10px;height:10px;border-radius:50%;background:#e67e22;flex-shrink:0"></div>
+              <span style="font-size:11px;color:var(--text2);flex:1">Score 6–8</span>
+              <span class="cityrisk-count" data-band="mid" style="font-size:10px;font-weight:700;color:#e67e22;min-width:28px;text-align:right"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:10px;height:10px;border-radius:50%;background:#d4ac0d;flex-shrink:0"></div>
+              <span style="font-size:11px;color:var(--text2);flex:1">Score 3–5</span>
+              <span class="cityrisk-count" data-band="low" style="font-size:10px;font-weight:700;color:#a8870a;min-width:28px;text-align:right"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:10px;height:10px;border-radius:50%;background:#cfcfcf;flex-shrink:0"></div>
+              <span style="font-size:11px;color:var(--text2);flex:1">No risk inspection on record</span>
+              <span class="cityrisk-count" data-band="none" style="font-size:10px;font-weight:700;color:var(--text3);min-width:28px;text-align:right"></span>
+            </div>
+          </div>
         </div>
 
         <div class="cp-section" id="cp-priority-info">
@@ -1819,6 +1850,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <div class="ms-actions"><button type="button" onclick="msClear('age')">Clear</button></div>
               </div>
             </div>
+          </div>
+          <div class="cp-field">
+            <label for="f-city-risk">NYC Parks risk score</label>
+            <select id="f-city-risk" onchange="applyFilters()">
+              <option value="">All trees</option>
+              <option value="rated">Any score (3–12)</option>
+              <option value="high">9–12</option>
+              <option value="mid">6–8</option>
+              <option value="low">3–5</option>
+              <option value="none">No score</option>
+            </select>
           </div>
           <label class="cp-chk">
             <input type="checkbox" id="f-empty-beds-desktop" onchange="toggleEmptyBedsFromPanel()">
@@ -3471,11 +3513,16 @@ function applyFilters(reload = false) {
   const reservedGeneralOnly = document.getElementById('f-reserved-general')?.checked || false;
   const stewardedOnly = document.getElementById('f-stewarded')?.checked || false;
   const missingOnly = document.getElementById('f-missing')?.checked || false;
+  const cityRisk = document.getElementById('f-city-risk')?.value || '';
 
   let base = mapTrees().slice();
   if (plantedOnly) base = base.concat(getPlantedExtraTrees());
   if (streetTreesOnly) base = base.filter(isStreetTree);
   if (health) base = base.filter(t => (t.health||'').toLowerCase() === health.toLowerCase());
+  if (cityRisk) base = base.filter(t => {
+    const band = cityRiskBand(t);
+    return cityRisk === 'rated' ? band !== 'none' : band === cityRisk;
+  });
   if (selSpecies.size) base = base.filter(t => selSpecies.has(t.spc_common || ''));
   if (selAge.size) {
     const thisYear = new Date().getFullYear();
@@ -3563,6 +3610,7 @@ function clearAllFilters() {
   document.getElementById('f-reserved-general').checked = false;
   document.getElementById('f-stewarded').checked = false;
   document.getElementById('f-missing').checked = false;
+  document.querySelectorAll('select#f-city-risk').forEach(sel => { sel.value = ''; });
   filterSel.species.clear();
   filterSel.age.clear();
   msUpdateLabel('species');
@@ -3898,7 +3946,42 @@ function getReservationCategoryColor(tree) {
   return '#cccccc';
 }
 
+// NYC Parks risk rating (Forestry Tree Points RiskRating, kept by
+// scripts/fetch_census.py as 'risk' 3-12 and 'risk_date'). 0-2 never reach
+// the browser: Parks says to read those as no rating.
+const CITY_RISK_COLORS = { high: '#b3261e', mid: '#e67e22', low: '#d4ac0d', none: '#cfcfcf' };
+function cityRiskScore(tree) {
+  const n = parseInt(tree && tree.risk, 10);
+  return (n >= 3 && n <= 12) ? n : null;
+}
+function cityRiskBand(tree) {
+  const n = cityRiskScore(tree);
+  if (n === null) return 'none';
+  return n >= 9 ? 'high' : n >= 6 ? 'mid' : 'low';
+}
+function cityRiskHtml(tree) {
+  const n = cityRiskScore(tree);
+  if (n === null) return null;
+  let when = '';
+  if (tree.risk_date) {
+    const d = new Date(tree.risk_date + 'T12:00:00');
+    when = isNaN(d) ? tree.risk_date
+      : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  return '<span title="NYC Parks risk inspection score: failure + target + consequence, each 1-4. Higher means more risk." ' +
+    'style="color:' + CITY_RISK_COLORS[cityRiskBand(tree)] + ';font-weight:700">' + n + '</span> of 12' +
+    (when ? '<br><span style="color:var(--text3)">inspected ' + when + '</span>' : '');
+}
+function updateCityRiskCounts() {
+  const counts = { high: 0, mid: 0, low: 0, none: 0 };
+  (filteredTrees || []).forEach(t => { counts[cityRiskBand(t)]++; });
+  document.querySelectorAll('.cityrisk-count').forEach(el => {
+    el.textContent = (counts[el.dataset.band] || 0).toLocaleString();
+  });
+}
+
 function getMarkerColor(tree) {
+  if (window._viewModeCityRisk) return CITY_RISK_COLORS[cityRiskBand(tree)];
   if (window._viewModeCategory) {
     return getReservationCategoryColor(tree);
   }
@@ -4227,9 +4310,16 @@ function setViewMode(mode) {
   priorityMode = (mode === 'priority');
   window._viewModeNone = (mode === 'none');
   window._viewModeCategory = (mode === 'category');
+  window._viewModeCityRisk = (mode === 'cityrisk');
 
   const priInfo = document.getElementById('cp-priority-info');
   if (priInfo) priInfo.style.display = (mode === 'priority') ? '' : 'none';
+  document.querySelectorAll('.cp-cityrisk-info').forEach(el => {
+    el.style.display = (mode === 'cityrisk') ? '' : 'none';
+  });
+  document.querySelectorAll('input[name="view-mode"][value="cityrisk"]').forEach(r => {
+    r.checked = (mode === 'cityrisk');
+  });
 
   // Keep radios in sync
   const pr = document.getElementById('view-mode-priority');
@@ -4262,6 +4352,7 @@ function isStreetTree(t) { return (t.tree_type || 'street') !== 'park'; }
     window.updateMap = function() {
       orig.apply(this, arguments);
       if (priorityMode) updatePriorityTierCounts();
+      if (window._viewModeCityRisk) updateCityRiskCounts();
     };
   }
 })();
@@ -5326,6 +5417,7 @@ function openMapTreeDetail(tree) {
     inCB3                      ? ['Sub-Zone',        '<span id="mtp-subzone">' +
                                    (subzonesData ? treeSubzoneHtml(tree) : '…') + '</span>']  : null,
     tree.health                ? ['Health',          tree.health]                               : null,
+    cityRiskScore(tree) !== null ? ['NYC Parks risk', cityRiskHtml(tree)]                     : null,
     tree.tree_dbh              ? ['Trunk DBH',       tree.tree_dbh + '"']                       : null,
     (inCB3 && isForestryTree && tree.tree_id) ? ['Sun (Apr–Sep)',   '<span id="mtp-sun">' +
                                    (sunRatings ? treeSunHtml(tree) : '…') + '</span>']        : null,
