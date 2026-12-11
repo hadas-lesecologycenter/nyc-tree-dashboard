@@ -4317,9 +4317,9 @@ function setViewMode(mode) {
   document.querySelectorAll('.cp-cityrisk-info').forEach(el => {
     el.style.display = (mode === 'cityrisk') ? '' : 'none';
   });
-  document.querySelectorAll('input[name="view-mode"][value="cityrisk"]').forEach(r => {
-    r.checked = (mode === 'cityrisk');
-  });
+  // Only the first copy: both panel copies share one radio group name.
+  const cr = document.getElementById('view-mode-cityrisk');
+  if (cr) cr.checked = (mode === 'cityrisk');
 
   // Keep radios in sync
   const pr = document.getElementById('view-mode-priority');
