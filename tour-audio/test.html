@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour audio · two-screen test</title>
+<style>body{margin:0;font-family:sans-serif;background:#ddd}p{margin:8px}div{display:flex;flex-wrap:wrap}
+iframe{width:420px;height:760px;border:1px solid #999;margin:4px;background:#fff}</style></head>
+<body><p>Test page: guide (test tone, no mic needed) on the left, a listener on the right. Press Start on the left, then Tap to listen on the right.</p>
+<div><iframe id="g" allow="autoplay; microphone; clipboard-write"></iframe><iframe id="l" allow="autoplay"></iframe></div>
+<script>
+var room = 'test' + Math.random().toString(36).slice(2, 7);
+document.getElementById('g').src = 'index.html?tone=1&room=' + room;
+document.getElementById('l').src = 'listen.html?r=' + room;
+</script></body></html>

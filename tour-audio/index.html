@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour audio · Guide</title>
+<style>
+  :root { --green:#2f5d3a; --cream:#f6f1e4; --ink:#1f2a22; --muted:#5d6b60; --red:#a33a2b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--cream); color:var(--ink); }
+  main { max-width:480px; margin:0 auto; padding:20px 18px 40px; text-align:center; }
+  h1 { font-size:20px; margin:4px 0 2px; color:var(--green); }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 18px; }
+  button { font:inherit; border:0; border-radius:14px; cursor:pointer; }
+  .big { width:100%; padding:20px; font-size:22px; font-weight:600; color:#fff; background:var(--green); }
+  .big.stop { background:var(--red); }
+  .row { display:flex; gap:10px; margin-top:12px; }
+  .row button { flex:1; padding:14px; font-size:17px; background:#e3dccb; color:var(--ink); }
+  .row button.on { background:#f2c94c; }
+  #status { margin:16px 0 6px; font-size:17px; font-weight:600; }
+  #count { font-size:44px; font-weight:700; color:var(--green); line-height:1; }
+  .countlbl { color:var(--muted); font-size:14px; margin-bottom:14px; }
+  .meter { height:12px; background:#e3dccb; border-radius:6px; overflow:hidden; margin:10px 0 4px; }
+  .meter div { height:100%; width:0; background:var(--green); transition:width .08s; }
+  #qr { background:#fff; padding:14px; border-radius:14px; display:inline-block; margin-top:18px; }
+  #qr img { width:240px; height:240px; image-rendering:pixelated; display:block; }
+  #link { word-break:break-all; font-size:13px; color:var(--muted); margin:8px 0; }
+  .note { font-size:13px; color:var(--muted); margin-top:18px; text-align:left; line-height:1.45; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tour audio · Guide</h1>
+  <p class="sub">Talk into this phone. Listeners scan the code.</p>
+
+  <button id="startBtn" class="big">Start broadcasting</button>
+
+  <div id="live" class="hidden">
+    <div id="status">Starting…</div>
+    <div class="meter"><div id="lvl"></div></div>
+    <div id="count">0</div>
+    <div class="countlbl">listeners connected</div>
+    <div class="row">
+      <button id="muteBtn">Mute mic</button>
+      <button id="stopBtn">End</button>
+    </div>
+  </div>
+
+  <div id="qr"></div>
+  <div id="link"></div>
+  <div class="row"><button id="copyBtn">Copy listener link</button></div>
+
+  <p class="note">Keep this page open and the screen on while you talk (the page tries to keep it on). The code stays the same on this phone, so you can print it.<br>
+  Everyone needs mobile data or Wi-Fi. Built for small groups; see how it does past about 10 listeners.</p>
+</main>
+
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var TONE = params.get('tone') === '1';           // test mode: beeps instead of the mic
+  var room = params.get('room') || localStorage.getItem('tourRoom');
+  if (!room) {
+    room = Math.random().toString(36).slice(2, 8);
+    localStorage.setItem('tourRoom', room);
+  }
+  var PEER_ID = 'lesec-tour-' + room;
+  var listenUrl = new URL('listen.html?r=' + encodeURIComponent(room), location.href).href;
+
+  var $ = function (id) { return document.getElementById(id); };
+  // QR code
+  var qr = qrcode(0, 'M'); qr.addData(listenUrl); qr.make();
+  $('qr').innerHTML = qr.createImgTag(8, 8);
+  $('link').textContent = listenUrl;
+  $('copyBtn').onclick = function () {
+    navigator.clipboard.writeText(listenUrl).then(function () { $('copyBtn').textContent = 'Copied'; });
+  };
+
+  var stream = null, peer = null, wakeLock = null, ending = false, idRetries = 0;
+  var listeners = {};   // peerId -> {conn, call}
+
+  function setStatus(t) { $('status').textContent = t; }
+
+  function getToneStream() {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator(), gain = ctx.createGain(), dest = ctx.createMediaStreamDestination();
+    osc.frequency.value = 440; gain.gain.value = 0;
+    osc.connect(gain); gain.connect(dest); osc.start();
+    setInterval(function () { gain.gain.value = gain.gain.value ? 0 : 0.3; }, 500);
+    return Promise.resolve(dest.stream);
+  }
+
+  function getMic() {
+    return navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false
+    });
+  }
+
+  function meter(s) {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var an = ctx.createAnalyser(); an.fftSize = 512;
+    ctx.createMediaStreamSource(s).connect(an);
+    var buf = new Uint8Array(an.fftSize);
+    (function tick() {
+      an.getByteTimeDomainData(buf);
+      var max = 0; for (var i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
+      $('lvl').style.width = Math.min(100, max / 64 * 100) + '%';
+      requestAnimationFrame(tick);
+    })();
+  }
+
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || ending) return;
+    navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && stream) keepAwake();
+  });
+
+  function updateCount() {
+    var n = 0;
+    Object.keys(listeners).forEach(function (id) {
+      var L = listeners[id], pc = L.call && L.call.peerConnection;
+      var st = pc ? pc.iceConnectionState : 'new';
+      if (st === 'connected' || st === 'completed') n++;
+      if (st === 'failed' || st === 'closed' || (L.conn && !L.conn.open && L.openedOnce)) drop(id);
+    });
+    $('count').textContent = n;
+  }
+
+  function drop(id) {
+    var L = listeners[id]; if (!L) return;
+    try { L.call && L.call.close(); } catch (e) {}
+    try { L.conn && L.conn.close(); } catch (e) {}
+    delete listeners[id];
+  }
+
+  function startPeer() {
+    peer = new Peer(PEER_ID, { debug: 1 });
+    peer.on('open', function () { idRetries = 0; setStatus(TONE ? 'Live (test tone)' : 'Live'); });
+    peer.on('connection', function (conn) {
+      conn.on('open', function () {
+        drop(conn.peer);                       // listener rejoined: replace old link
+        var call = peer.call(conn.peer, stream);
+        listeners[conn.peer] = { conn: conn, call: call, openedOnce: true };
+        call.on('close', function () { updateCount(); });
+        call.on('error', function () { drop(conn.peer); });
+      });
+      conn.on('close', function () { drop(conn.peer); updateCount(); });
+    });
+    peer.on('disconnected', function () {
+      if (ending) return;
+      setStatus('Reconnecting…');
+      setTimeout(function () { if (!ending && peer && !peer.destroyed) peer.reconnect(); }, 2000);
+    });
+    peer.on('error', function (err) {
+      if (ending) return;
+      if (err.type === 'unavailable-id') {
+        // The code is still held from a moment ago (e.g. after a reload). Wait and retry.
+        setStatus('Waiting for the code to free up…');
+        peer.destroy();
+        if (idRetries++ < 12) setTimeout(startPeer, 5000);
+        else setStatus('Code is busy. Close other copies of this page and try again.');
+      } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed') {
+        setStatus('Connection problem, retrying…');
+        if (peer.destroyed) setTimeout(startPeer, 3000);
+      } else if (err.type !== 'peer-unavailable') {
+        setStatus('Error: ' + err.type);
+      }
+    });
+  }
+
+  $('startBtn').onclick = function () {
+    $('startBtn').disabled = true;
+    $('startBtn').textContent = 'Starting…';
+    ending = false;
+    (TONE ? getToneStream() : getMic()).then(function (s) {
+      stream = s;
+      $('startBtn').classList.add('hidden');
+      $('live').classList.remove('hidden');
+      meter(s);
+      keepAwake();
+      startPeer();
+    }).catch(function (e) {
+      $('startBtn').disabled = false;
+      $('startBtn').textContent = 'Start broadcasting';
+      alert('Could not use the microphone. Allow mic access for this site and try again.\n(' + e.name + ')');
+    });
+  };
+
+  $('muteBtn').onclick = function () {
+    var t = stream.getAudioTracks()[0];
+    t.enabled = !t.enabled;
+    $('muteBtn').textContent = t.enabled ? 'Mute mic' : 'Unmute mic';
+    $('muteBtn').classList.toggle('on', !t.enabled);
+    setStatus(t.enabled ? 'Live' : 'Muted');
+  };
+
+  $('stopBtn').onclick = function () {
+    if (!confirm('End the broadcast for everyone?')) return;
+    ending = true;
+    Object.keys(listeners).forEach(drop);
+    if (peer) peer.destroy();
+    stream.getTracks().forEach(function (t) { t.stop(); });
+    if (wakeLock) wakeLock.release().catch(function () {});
+    stream = null;
+    $('live').classList.add('hidden');
+    $('startBtn').classList.remove('hidden');
+    $('startBtn').disabled = false;
+    $('startBtn').textContent = 'Start broadcasting';
+  };
+
+  setInterval(updateCount, 2000);
+})();
+</script>
+</body>
+</html>

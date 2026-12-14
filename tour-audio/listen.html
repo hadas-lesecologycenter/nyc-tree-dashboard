@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour audio · Listen</title>
+<style>
+  :root { --green:#2f5d3a; --cream:#f6f1e4; --ink:#1f2a22; --muted:#5d6b60; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--cream); color:var(--ink); }
+  main { max-width:440px; margin:0 auto; padding:28px 20px; text-align:center; }
+  h1 { font-size:22px; color:var(--green); margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 28px; }
+  #playBtn { width:220px; height:220px; border-radius:50%; border:0; background:var(--green); color:#fff;
+             font:600 28px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; cursor:pointer; }
+  #playBtn.small { width:auto; height:auto; padding:14px 24px; border-radius:14px; font-size:18px; background:#e3dccb; color:var(--ink); }
+  #status { font-size:20px; font-weight:600; margin:26px 0 8px; min-height:1.4em; }
+  .meter { height:14px; background:#e3dccb; border-radius:7px; overflow:hidden; margin:8px 0; }
+  .meter div { height:100%; width:0; background:var(--green); transition:width .08s; }
+  .tips { text-align:left; color:var(--muted); font-size:15px; line-height:1.5; margin-top:26px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>LES Ecology Center tour</h1>
+  <p class="sub">Listen to your guide on this phone.</p>
+  <button id="playBtn">Tap to listen</button>
+  <div id="status"></div>
+  <div class="meter hidden" id="meterBox"><div id="lvl"></div></div>
+  <div class="tips">
+    Turn your volume up, or use earbuds.<br>
+    Keep this page open and your screen on.<br>
+    If the sound stops, tap the button.
+  </div>
+</main>
+<audio id="audio" playsinline autoplay></audio>
+
+<script src="peerjs.min.js"></script>
+<script>
+(function () {
+  var room = new URLSearchParams(location.search).get('r');
+  var GUIDE_ID = 'lesec-tour-' + room;
+  var $ = function (id) { return document.getElementById(id); };
+  var audio = $('audio');
+  var peer = null, conn = null, call = null, ctx = null, analyser = null, wakeLock = null;
+  var lastGood = 0, started = false, retryTimer = null;
+
+  function setStatus(t) { $('status').textContent = t; }
+  if (!room) { setStatus('This link is missing the tour code. Scan the QR code again.'); $('playBtn').disabled = true; return; }
+
+  function keepAwake() {
+    if (!('wakeLock' in navigator)) return;
+    navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && started) { keepAwake(); audio.play().catch(function () {}); }
+  });
+
+  function connected() {
+    var pc = call && call.peerConnection;
+    return pc && (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed');
+  }
+
+  function scheduleRetry(msg, ms) {
+    if (msg) setStatus(msg);
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(joinGuide, ms || 3000);
+  }
+
+  function joinGuide() {
+    if (!peer || peer.destroyed) { startPeer(); return; }
+    if (peer.disconnected) { peer.reconnect(); return; }
+    try { conn && conn.close(); } catch (e) {}
+    conn = peer.connect(GUIDE_ID, { reliable: true });
+    conn.on('close', function () { if (!connected()) scheduleRetry('Lost the guide. Reconnecting…'); });
+  }
+
+  function startPeer() {
+    setStatus('Connecting…');
+    peer = new Peer({ debug: 1 });
+    peer.on('open', joinGuide);
+    peer.on('call', function (c) {
+      try { call && call.close(); } catch (e) {}
+      call = c;
+      c.answer();                                  // listen only, send nothing
+      c.on('stream', function (s) {
+        audio.srcObject = s;
+        audio.play().then(function () {
+          setStatus('Listening');
+        }).catch(function () {
+          setStatus('Tap the button to hear the guide');
+          $('playBtn').textContent = 'Tap to hear';
+        });
+        hookMeter(s);
+        lastGood = Date.now();
+      });
+      c.on('close', function () { scheduleRetry('Lost the guide. Reconnecting…'); });
+      c.on('error', function () { scheduleRetry('Lost the guide. Reconnecting…'); });
+    });
+    peer.on('disconnected', function () { setTimeout(function () { if (peer && !peer.destroyed) peer.reconnect(); }, 2000); });
+    peer.on('error', function (err) {
+      if (err.type === 'peer-unavailable') scheduleRetry('Waiting for the guide to start…', 4000);
+      else if (peer.destroyed) scheduleRetry('Connection problem. Retrying…', 4000);
+      else scheduleRetry('Connection problem. Retrying…', 4000);
+    });
+  }
+
+  function hookMeter(s) {
+    try {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+      ctx.createMediaStreamSource(s).connect(analyser);    // meter only; sound plays through <audio>
+      $('meterBox').classList.remove('hidden');
+    } catch (e) {}
+  }
+  var buf = new Uint8Array(512);
+  (function tick() {
+    if (analyser) {
+      analyser.getByteTimeDomainData(buf);
+      var max = 0; for (var i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
+      $('lvl').style.width = Math.min(100, max / 64 * 100) + '%';
+    }
+    requestAnimationFrame(tick);
+  })();
+
+  // Watchdog: if the link has been down for 10 seconds, rejoin.
+  setInterval(function () {
+    if (!started) return;
+    if (connected()) { lastGood = Date.now(); if ($('status').textContent !== 'Listening' && !audio.paused) setStatus('Listening'); return; }
+    if (Date.now() - lastGood > 10000) { lastGood = Date.now(); scheduleRetry('Reconnecting…', 100); }
+  }, 2000);
+
+  $('playBtn').onclick = function () {
+    // This tap unlocks sound on iPhone, so start playback inside it.
+    try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) {}
+    audio.play().catch(function () {});
+    keepAwake();
+    $('playBtn').textContent = 'Tap if no sound';
+    $('playBtn').classList.add('small');
+    if (!started) { started = true; lastGood = Date.now(); startPeer(); return; }
+    if (audio.srcObject) audio.play().then(function () { if (connected()) setStatus('Listening'); }).catch(function () {});
+    if (!connected()) scheduleRetry('Reconnecting…', 100);
+  };
+})();
+</script>
+</body>
+</html>
