@@ -59,6 +59,14 @@
 <script src="qrcode.js"></script>
 <script>
 (function () {
+
+  var DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+  function log(m) {
+    if (!DEBUG) return;
+    var el = document.getElementById('dbg');
+    if (!el) { el = document.createElement('pre'); el.id = 'dbg'; el.style.cssText = 'text-align:left;font-size:11px;white-space:pre-wrap;background:#fff;padding:6px'; document.body.appendChild(el); }
+    el.textContent += new Date().toISOString().slice(14, 19) + ' ' + m + '\n';
+  }
   var params = new URLSearchParams(location.search);
   var TONE = params.get('tone') === '1';           // test mode: beeps instead of the mic
   var room = params.get('room') || localStorage.getItem('tourRoom');
@@ -81,7 +89,7 @@
   var stream = null, peer = null, wakeLock = null, ending = false, idRetries = 0;
   var listeners = {};   // peerId -> {conn, call}
 
-  function setStatus(t) { $('status').textContent = t; }
+  function setStatus(t) { $('status').textContent = t; log('status: ' + t); }
 
   function getToneStream() {
     var ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -141,7 +149,9 @@
     peer = new Peer(PEER_ID, { debug: 1 });
     peer.on('open', function () { idRetries = 0; setStatus(TONE ? 'Live (test tone)' : 'Live'); });
     peer.on('connection', function (conn) {
+      log('incoming conn ' + conn.peer);
       conn.on('open', function () {
+        log('conn open, calling ' + conn.peer);
         drop(conn.peer);                       // listener rejoined: replace old link
         var call = peer.call(conn.peer, stream);
         listeners[conn.peer] = { conn: conn, call: call, openedOnce: true };
@@ -156,6 +166,7 @@
       setTimeout(function () { if (!ending && peer && !peer.destroyed) peer.reconnect(); }, 2000);
     });
     peer.on('error', function (err) {
+      log('peer error ' + err.type);
       if (ending) return;
       if (err.type === 'unavailable-id') {
         // The code is still held from a moment ago (e.g. after a reload). Wait and retry.

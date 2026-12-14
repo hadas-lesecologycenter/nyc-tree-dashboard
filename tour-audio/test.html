@@ -7,6 +7,6 @@ iframe{width:420px;height:760px;border:1px solid #999;margin:4px;background:#fff
 <div><iframe id="g" allow="autoplay; microphone; clipboard-write"></iframe><iframe id="l" allow="autoplay"></iframe></div>
 <script>
 var room = 'test' + Math.random().toString(36).slice(2, 7);
-document.getElementById('g').src = 'index.html?tone=1&room=' + room;
-document.getElementById('l').src = 'listen.html?r=' + room;
+document.getElementById('g').src = 'index.html?tone=1&debug=1&room=' + room;
+document.getElementById('l').src = 'listen.html?debug=1&r=' + room;
 </script></body></html>

@@ -39,6 +39,14 @@
 <script src="peerjs.min.js"></script>
 <script>
 (function () {
+
+  var DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+  function log(m) {
+    if (!DEBUG) return;
+    var el = document.getElementById('dbg');
+    if (!el) { el = document.createElement('pre'); el.id = 'dbg'; el.style.cssText = 'text-align:left;font-size:11px;white-space:pre-wrap;background:#fff;padding:6px'; document.body.appendChild(el); }
+    el.textContent += new Date().toISOString().slice(14, 19) + ' ' + m + '\n';
+  }
   var room = new URLSearchParams(location.search).get('r');
   var GUIDE_ID = 'lesec-tour-' + room;
   var $ = function (id) { return document.getElementById(id); };
@@ -46,7 +54,7 @@
   var peer = null, conn = null, call = null, ctx = null, analyser = null, wakeLock = null;
   var lastGood = 0, started = false, retryTimer = null;
 
-  function setStatus(t) { $('status').textContent = t; }
+  function setStatus(t) { $('status').textContent = t; log('status: ' + t); }
   if (!room) { setStatus('This link is missing the tour code. Scan the QR code again.'); $('playBtn').disabled = true; return; }
 
   function keepAwake() {
@@ -73,18 +81,24 @@
     if (peer.disconnected) { peer.reconnect(); return; }
     try { conn && conn.close(); } catch (e) {}
     conn = peer.connect(GUIDE_ID, { reliable: true });
+    log('connect to ' + GUIDE_ID);
+    conn.on('open', function () { log('data conn open'); });
+    conn.on('error', function (e) { log('conn error ' + e); });
+    if (conn.peerConnection) conn.peerConnection.addEventListener('iceconnectionstatechange', function (ev) { log('conn ice ' + ev.target.iceConnectionState); });
     conn.on('close', function () { if (!connected()) scheduleRetry('Lost the guide. Reconnecting…'); });
   }
 
   function startPeer() {
     setStatus('Connecting…');
     peer = new Peer({ debug: 1 });
-    peer.on('open', joinGuide);
+    peer.on('open', function (id) { log('peer open ' + id); joinGuide(); });
     peer.on('call', function (c) {
       try { call && call.close(); } catch (e) {}
       call = c;
+      log('incoming call');
       c.answer();                                  // listen only, send nothing
       c.on('stream', function (s) {
+        log('got stream, tracks ' + s.getAudioTracks().length);
         audio.srcObject = s;
         audio.play().then(function () {
           setStatus('Listening');
@@ -100,6 +114,7 @@
     });
     peer.on('disconnected', function () { setTimeout(function () { if (peer && !peer.destroyed) peer.reconnect(); }, 2000); });
     peer.on('error', function (err) {
+      log('peer error ' + err.type);
       if (err.type === 'peer-unavailable') scheduleRetry('Waiting for the guide to start…', 4000);
       else if (peer.destroyed) scheduleRetry('Connection problem. Retrying…', 4000);
       else scheduleRetry('Connection problem. Retrying…', 4000);
