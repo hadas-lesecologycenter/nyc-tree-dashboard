@@ -150,11 +150,11 @@
     requestAnimationFrame(tick);
   })();
 
-  // Watchdog: if the link has been down for 10 seconds, rejoin.
+  // Watchdog: if the link has been down for 15 seconds, rejoin.
   setInterval(function () {
     if (!started) return;
     if (connected()) { lastGood = Date.now(); if ($('status').textContent !== 'Listening' && !audio.paused) setStatus('Listening'); return; }
-    if (Date.now() - lastGood > 10000) { lastGood = Date.now(); scheduleRetry('Reconnecting…', 100); }
+    if (Date.now() - lastGood > 15000) { lastGood = Date.now(); scheduleRetry('Reconnecting…', 100); }
   }, 2000);
 
   $('playBtn').onclick = function () {
