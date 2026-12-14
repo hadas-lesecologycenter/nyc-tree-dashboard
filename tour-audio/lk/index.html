@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour audio · Guide (LiveKit)</title>
+<style>
+  :root { --green:#2f5d3a; --cream:#f6f1e4; --ink:#1f2a22; --muted:#5d6b60; --red:#a33a2b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--cream); color:var(--ink); }
+  main { max-width:480px; margin:0 auto; padding:20px 18px 40px; text-align:center; }
+  h1 { font-size:20px; margin:4px 0 2px; color:var(--green); }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 18px; }
+  button { font:inherit; border:0; border-radius:14px; cursor:pointer; }
+  .big { width:100%; padding:20px; font-size:22px; font-weight:600; color:#fff; background:var(--green); }
+  .row { display:flex; gap:10px; margin-top:12px; }
+  .row button { flex:1; padding:14px; font-size:17px; background:#e3dccb; color:var(--ink); }
+  .row button.on { background:#f2c94c; }
+  #status { margin:16px 0 6px; font-size:17px; font-weight:600; }
+  #count { font-size:44px; font-weight:700; color:var(--green); line-height:1; }
+  .countlbl { color:var(--muted); font-size:14px; margin-bottom:14px; }
+  .meter { height:12px; background:#e3dccb; border-radius:6px; overflow:hidden; margin:10px 0 4px; }
+  .meter div { height:100%; width:0; background:var(--green); transition:width .08s; }
+  #qr { background:#fff; padding:14px; border-radius:14px; display:inline-block; margin-top:18px; }
+  #qr img { width:240px; height:240px; image-rendering:pixelated; display:block; }
+  #link { word-break:break-all; font-size:13px; color:var(--muted); margin:8px 0; }
+  .note { font-size:13px; color:var(--muted); margin-top:18px; text-align:left; line-height:1.45; }
+  .hidden { display:none; }
+  #dbg { text-align:left; font-size:11px; white-space:pre-wrap; background:#fff; padding:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tour audio · Guide</h1>
+  <p class="sub">Talk into this phone. Listeners scan the code.</p>
+  <button id="startBtn" class="big">Start broadcasting</button>
+  <div id="live" class="hidden">
+    <div id="status">Starting…</div>
+    <div class="meter"><div id="lvl"></div></div>
+    <div id="count">0</div>
+    <div class="countlbl">listeners connected</div>
+    <div class="row">
+      <button id="muteBtn">Mute mic</button>
+      <button id="stopBtn">End</button>
+    </div>
+  </div>
+  <div id="qr"></div>
+  <div id="link"></div>
+  <div class="row"><button id="copyBtn">Copy listener link</button></div>
+  <p class="note">Keep this page open and the screen on while you talk (the page tries to keep it on). The code stays the same on this phone, so you can print it.<br>
+  Everyone needs mobile data or Wi-Fi. Audio goes through LiveKit's servers, so your phone sends one stream however many people listen.</p>
+</main>
+<script src="config.js"></script>
+<script src="livekit-client.umd.js"></script>
+<script src="qrcode.js"></script>
+<script>
+(function () {
+  var LK = window.LivekitClient;
+  var params = new URLSearchParams(location.search);
+  var TONE = params.get('tone') === '1', DEBUG = params.get('debug') === '1';
+  var TS_ID = params.get('ts') || window.TOUR_TOKEN_SERVER_ID;
+  var room = params.get('room') || localStorage.getItem('tourRoom');
+  if (!room) { room = Math.random().toString(36).slice(2, 8); localStorage.setItem('tourRoom', room); }
+  var ROOM_NAME = 'lesec-tour-' + room;
+  var listenUrl = new URL('listen.html?r=' + encodeURIComponent(room) + (params.get('ts') ? '&ts=' + encodeURIComponent(TS_ID) : ''), location.href).href;
+  var $ = function (id) { return document.getElementById(id); };
+  function log(m) { if (!DEBUG) return; var el = $('dbg'); if (!el) { el = document.createElement('pre'); el.id = 'dbg'; document.body.appendChild(el); } el.textContent += new Date().toISOString().slice(14, 19) + ' ' + m + '\n'; }
+  function setStatus(t) { $('status').textContent = t; log('status: ' + t); }
+
+  var qr = qrcode(0, 'M'); qr.addData(listenUrl); qr.make();
+  $('qr').innerHTML = qr.createImgTag(6, 8);
+  $('link').textContent = listenUrl;
+  $('copyBtn').onclick = function () { navigator.clipboard.writeText(listenUrl).then(function () { $('copyBtn').textContent = 'Copied'; }); };
+
+  var lkRoom = null, track = null, wakeLock = null, ending = false, meterCtx = null;
+
+  function keepAwake() { if ('wakeLock' in navigator && !ending) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {}); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && lkRoom) keepAwake(); });
+
+  function meter(ms) {
+    meterCtx = meterCtx || new (window.AudioContext || window.webkitAudioContext)();
+    var an = meterCtx.createAnalyser(); an.fftSize = 512;
+    meterCtx.createMediaStreamSource(ms).connect(an);
+    var buf = new Uint8Array(512);
+    (function tick() { an.getByteTimeDomainData(buf); var m = 0; for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128)); $('lvl').style.width = Math.min(100, m / 64 * 100) + '%'; requestAnimationFrame(tick); })();
+  }
+
+  function toneTrack() {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator(), g = ctx.createGain(), dest = ctx.createMediaStreamDestination();
+    osc.frequency.value = 440; g.gain.value = 0; osc.connect(g); g.connect(dest); osc.start();
+    setInterval(function () { g.gain.value = g.gain.value ? 0 : 0.3; }, 500);
+    return new LK.LocalAudioTrack(dest.stream.getAudioTracks()[0]);
+  }
+
+  function updateCount() { $('count').textContent = lkRoom ? lkRoom.remoteParticipants.size : 0; }
+
+  $('startBtn').onclick = async function () {
+    if (!TS_ID) { alert('This page is not set up yet: the LiveKit token server ID is missing.'); return; }
+    $('startBtn').disabled = true; $('startBtn').textContent = 'Starting…'; ending = false;
+    try {
+      track = TONE ? toneTrack() : await LK.createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+      $('startBtn').classList.add('hidden'); $('live').classList.remove('hidden');
+      meter(new MediaStream([track.mediaStreamTrack]));
+      keepAwake();
+      setStatus('Connecting…');
+      var creds = await LK.TokenSource.developmentTokenServer(TS_ID).fetch({ roomName: ROOM_NAME, participantName: 'Guide', participantIdentity: 'guide-' + Math.random().toString(36).slice(2, 8) });
+      lkRoom = new LK.Room({ adaptiveStream: false, dynacast: false });
+      lkRoom.on(LK.RoomEvent.ParticipantConnected, updateCount)
+            .on(LK.RoomEvent.ParticipantDisconnected, updateCount)
+            .on(LK.RoomEvent.Reconnecting, function () { setStatus('Reconnecting…'); })
+            .on(LK.RoomEvent.Reconnected, function () { setStatus(TONE ? 'Live (test tone)' : 'Live'); })
+            .on(LK.RoomEvent.Disconnected, function () { if (!ending) setStatus('Disconnected. Tap End, then Start again.'); });
+      await lkRoom.connect(creds.serverUrl, creds.participantToken);
+      await lkRoom.localParticipant.publishTrack(track, { source: LK.Track.Source.Microphone, audioPreset: LK.AudioPresets.speech, dtx: true, red: true });
+      updateCount();
+      setStatus(TONE ? 'Live (test tone)' : 'Live');
+    } catch (e) {
+      log('error ' + (e && e.message));
+      setStatus('Could not start: ' + ((e && e.message) || e));
+      $('startBtn').disabled = false; $('startBtn').textContent = 'Start broadcasting'; $('startBtn').classList.remove('hidden');
+    }
+  };
+
+  $('muteBtn').onclick = async function () {
+    if (!track) return;
+    if (track.isMuted) { await track.unmute(); $('muteBtn').textContent = 'Mute mic'; setStatus('Live'); }
+    else { await track.mute(); $('muteBtn').textContent = 'Unmute mic'; setStatus('Muted'); }
+    $('muteBtn').classList.toggle('on', track.isMuted);
+  };
+
+  $('stopBtn').onclick = async function () {
+    if (!confirm('End the broadcast for everyone?')) return;
+    ending = true;
+    if (lkRoom) await lkRoom.disconnect();
+    if (track) track.stop();
+    if (wakeLock) wakeLock.release().catch(function () {});
+    lkRoom = null; track = null;
+    $('live').classList.add('hidden');
+    $('startBtn').classList.remove('hidden'); $('startBtn').disabled = false; $('startBtn').textContent = 'Start broadcasting';
+  };
+})();
+</script>
+</body>
+</html>

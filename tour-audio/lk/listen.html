@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour audio · Listen</title>
+<style>
+  :root { --green:#2f5d3a; --cream:#f6f1e4; --ink:#1f2a22; --muted:#5d6b60; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--cream); color:var(--ink); }
+  main { max-width:440px; margin:0 auto; padding:28px 20px; text-align:center; }
+  h1 { font-size:22px; color:var(--green); margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 28px; }
+  #playBtn { width:220px; height:220px; border-radius:50%; border:0; background:var(--green); color:#fff; font:600 28px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; cursor:pointer; }
+  #playBtn.small { width:auto; height:auto; padding:14px 24px; border-radius:14px; font-size:18px; background:#e3dccb; color:var(--ink); }
+  #status { font-size:20px; font-weight:600; margin:26px 0 8px; min-height:1.4em; }
+  .meter { height:14px; background:#e3dccb; border-radius:7px; overflow:hidden; margin:8px 0; }
+  .meter div { height:100%; width:0; background:var(--green); transition:width .08s; }
+  .tips { text-align:left; color:var(--muted); font-size:15px; line-height:1.5; margin-top:26px; }
+  .hidden { display:none; }
+  #dbg { text-align:left; font-size:11px; white-space:pre-wrap; background:#fff; padding:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>LES Ecology Center tour</h1>
+  <p class="sub">Listen to your guide on this phone.</p>
+  <button id="playBtn">Tap to listen</button>
+  <div id="status"></div>
+  <div class="meter hidden" id="meterBox"><div id="lvl"></div></div>
+  <div class="tips">Turn your volume up, or use earbuds.<br>Keep this page open and your screen on.<br>If the sound stops, tap the button.</div>
+</main>
+<div id="audioBox"></div>
+<script src="config.js"></script>
+<script src="livekit-client.umd.js"></script>
+<script>
+(function () {
+  var LK = window.LivekitClient;
+  var params = new URLSearchParams(location.search);
+  var room = params.get('r'), DEBUG = params.get('debug') === '1';
+  var TS_ID = params.get('ts') || window.TOUR_TOKEN_SERVER_ID;
+  var $ = function (id) { return document.getElementById(id); };
+  function log(m) { if (!DEBUG) return; var el = $('dbg'); if (!el) { el = document.createElement('pre'); el.id = 'dbg'; document.body.appendChild(el); } el.textContent += new Date().toISOString().slice(14, 19) + ' ' + m + '\n'; }
+  function setStatus(t) { $('status').textContent = t; log('status: ' + t); }
+  if (!room) { setStatus('This link is missing the tour code. Scan the QR code again.'); $('playBtn').disabled = true; return; }
+
+  var lkRoom = null, started = false, ctx = null, analyser = null, wakeLock = null, retryTimer = null;
+  function keepAwake() { if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {}); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && started) { keepAwake(); if (lkRoom) lkRoom.startAudio().catch(function () {}); } });
+
+  function guideTrack() {
+    var found = null;
+    if (!lkRoom) return null;
+    lkRoom.remoteParticipants.forEach(function (p) { p.audioTrackPublications.forEach(function (pub) { if (pub.track) found = pub; }); });
+    return found;
+  }
+  function refreshStatus() {
+    if (!lkRoom) return;
+    var pub = guideTrack();
+    if (lkRoom.state !== 'connected') return;
+    if (!pub) setStatus('Waiting for the guide to start…');
+    else if (pub.isMuted) setStatus('Guide is muted');
+    else if (!lkRoom.canPlaybackAudio) setStatus('Tap the button to hear the guide');
+    else setStatus('Listening');
+  }
+
+  function hookMeter(mst) {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+      ctx.createMediaStreamSource(new MediaStream([mst])).connect(analyser);
+      $('meterBox').classList.remove('hidden');
+    } catch (e) {}
+  }
+  var buf = new Uint8Array(512);
+  (function tick() { if (analyser) { analyser.getByteTimeDomainData(buf); var m = 0; for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128)); $('lvl').style.width = Math.min(100, m / 64 * 100) + '%'; } requestAnimationFrame(tick); })();
+
+  async function join() {
+    clearTimeout(retryTimer);
+    setStatus('Connecting…');
+    try {
+      var creds = await LK.TokenSource.developmentTokenServer(TS_ID).fetch({ roomName: 'lesec-tour-' + room, participantName: 'Listener', participantIdentity: 'listener-' + Math.random().toString(36).slice(2, 10) });
+      lkRoom = new LK.Room({ adaptiveStream: false });
+      lkRoom.on(LK.RoomEvent.TrackSubscribed, function (track) {
+              if (track.kind !== 'audio') return;
+              var el = track.attach(); el.setAttribute('playsinline', ''); $('audioBox').appendChild(el);
+              hookMeter(track.mediaStreamTrack); refreshStatus();
+            })
+            .on(LK.RoomEvent.TrackUnsubscribed, function (track) { track.detach().forEach(function (el) { el.remove(); }); refreshStatus(); })
+            .on(LK.RoomEvent.TrackMuted, refreshStatus).on(LK.RoomEvent.TrackUnmuted, refreshStatus)
+            .on(LK.RoomEvent.ParticipantDisconnected, refreshStatus)
+            .on(LK.RoomEvent.AudioPlaybackStatusChanged, refreshStatus)
+            .on(LK.RoomEvent.Reconnecting, function () { setStatus('Reconnecting…'); })
+            .on(LK.RoomEvent.Reconnected, refreshStatus)
+            .on(LK.RoomEvent.Disconnected, function () { lkRoom = null; setStatus('Lost the connection. Retrying…'); retryTimer = setTimeout(join, 3000); });
+      await lkRoom.connect(creds.serverUrl, creds.participantToken, { autoSubscribe: true });
+      await lkRoom.startAudio().catch(function () {});
+      refreshStatus();
+    } catch (e) {
+      log('error ' + (e && e.message));
+      setStatus('Connection problem. Retrying…');
+      retryTimer = setTimeout(join, 4000);
+    }
+  }
+
+  $('playBtn').onclick = function () {
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) {}
+    keepAwake();
+    $('playBtn').textContent = 'Tap if no sound'; $('playBtn').classList.add('small');
+    if (!TS_ID) { setStatus('This page is not set up yet.'); return; }
+    if (!started) { started = true; join(); return; }
+    if (lkRoom) lkRoom.startAudio().then(refreshStatus).catch(function () {}); else join();
+  };
+  setInterval(refreshStatus, 3000);
+})();
+</script>
+</body>
+</html>
