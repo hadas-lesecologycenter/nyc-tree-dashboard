@@ -47,6 +47,17 @@
     if (!el) { el = document.createElement('pre'); el.id = 'dbg'; el.style.cssText = 'text-align:left;font-size:11px;white-space:pre-wrap;background:#fff;padding:6px'; document.body.appendChild(el); }
     el.textContent += new Date().toISOString().slice(14, 19) + ' ' + m + '\n';
   }
+
+  if (DEBUG && window.RTCPeerConnection) {
+    var _PC = window.RTCPeerConnection, pcn = 0;
+    window.RTCPeerConnection = function (cfg) {
+      var pc = new _PC(cfg), n = ++pcn;
+      pc.addEventListener('icecandidate', function (e) { log('pc' + n + ' cand ' + (e.candidate ? (e.candidate.type + ' ' + e.candidate.protocol) : 'done')); });
+      pc.addEventListener('iceconnectionstatechange', function () { log('pc' + n + ' ice ' + pc.iceConnectionState); });
+      return pc;
+    };
+    window.RTCPeerConnection.prototype = _PC.prototype;
+  }
   var room = new URLSearchParams(location.search).get('r');
   var GUIDE_ID = 'lesec-tour-' + room;
   var $ = function (id) { return document.getElementById(id); };
