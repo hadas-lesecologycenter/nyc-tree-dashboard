@@ -1048,6 +1048,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .pl-toast.bad { background: #b91c1c; }
   .pl-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .pl-day.pl-picked { background: #e8f3ec; }
+  .pl-setname { font-size: 13px; color: var(--text); line-height: 1.35; }
+  .pl-setname b { color: var(--accent); }
+  .pl-swapform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; margin-bottom: 14px; }
+  .pl-swapform input { width: 64px; padding: 6px 8px; border: 1px solid var(--border2); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+  .pl-swapform .pl-dim { font-size: 12px; flex-basis: 100%; }
   .pl-swapbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #e8f3ec; border: 1px solid #b7d7c2; color: #1b5e3b; border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; line-height: 1.45; }
   @media (max-width: 768px) {
     #plan-box { padding: 14px 12px 110px; }
@@ -7479,6 +7484,17 @@ function planSetName(s) {
   return name.split(' · ').slice(1).join(' · ') || s.label;
 }
 
+// Each tree set has a fixed number and a short name of where its trees are
+// (num and title in tree-sets-2027.json), so a set can be named "Set 56".
+function planSetLabel(s) {
+  if (!s) return '';
+  return s.num ? 'Set ' + s.num + ' · ' + (s.title || planSetName(s)) : planSetName(s);
+}
+
+function planSetByNum(n) {
+  return (planSets || []).find(s => Number(s.num) === Number(n)) || null;
+}
+
 function planCell(v, g) {
   if (!g && !v) return '<td class="pl-num pl-dim">–</td>';
   return '<td class="pl-num"><b class="' + (v < g ? 'pl-under' : 'pl-ok') + '">' + v + '</b><span class="pl-dim"> / ' + g + '</span></td>';
@@ -7524,16 +7540,23 @@ function renderPlanLive() {
   const doubles = Object.keys(useCount).filter(k => useCount[k] > 1);
   const noSet = info.filter(x => !x.set);
   const notes = [];
-  if (unusedN) notes.push(unusedN + ' trees are not on any day yet. To schedule them, pick ' + unused.map(s => '“' + escHtml(planSetName(s)) + '”').join(' or ') + ' as a day’s tree set.');
+  if (unusedN) notes.push(unusedN + ' trees are not on any day yet. To schedule them, pick ' + unused.map(s => '“' + escHtml(planSetLabel(s)) + '”').join(' or ') + ' as a day’s tree set, or swap it with a set that’s on a day.');
   if (doubles.length) notes.push(doubles.length + ' tree set' + (doubles.length > 1 ? 's are' : ' is') + ' on more than one day, so those trees count twice.');
   if (noSet.length) notes.push(noSet.length + ' day' + (noSet.length > 1 ? 's have' : ' has') + ' no trees yet.');
   const th = (t, left) => '<th' + (left ? ' class="pl-left"' : '') + '>' + t + '</th>';
   const from = planSwapFrom !== null ? planRows.find(x => String(x.id) === planSwapFrom) : null;
   if (planSwapFrom !== null && !from) planSwapFrom = null;
-  const swapBar = from ? '<div class="pl-swapbar"><span>Swapping <b>' + escHtml(planSwapLabel(from)) +
-    '</b>. Tap “Swap with this” on the other day. Each day keeps its lead and trees and takes the other’s date.</span>' +
+  const fromSet = from ? planSets.find(s => s.key === planCurrentSet(from)) : null;
+  const swapBar = from ? '<div class="pl-swapbar"><span>Swapping <b>' + escHtml(fromSet ? 'set ' + (fromSet.num || '') : 'the trees') + '</b> on ' + escHtml(planSwapLabel(from)) +
+    '. Tap “Swap with this” on the other day. The two days trade tree sets; dates and leads stay.</span>' +
     '<button type="button" class="pl-btn" onclick="planSwapCancel()">Cancel</button></div>' : '';
-  box.innerHTML = planHead() + swapBar +
+  const maxNum = planSets.reduce((a, s) => Math.max(a, Number(s.num) || 0), 0);
+  const swapForm = maxNum ? '<form class="pl-swapform" onsubmit="planSwapSetsForm(event)"><span>Swap set</span>' +
+    '<input id="pl-swap-a" type="number" inputmode="numeric" min="1" max="' + maxNum + '" aria-label="First set number" required>' +
+    '<span>with set</span><input id="pl-swap-b" type="number" inputmode="numeric" min="1" max="' + maxNum + '" aria-label="Second set number" required>' +
+    '<button type="submit" class="pl-btn">Swap</button>' +
+    '<span class="pl-dim">The two days trade tree sets, and their dates and leads stay. Set numbers are on each day below.</span></form>' : '';
+  box.innerHTML = planHead() + swapBar + swapForm +
     (notes.length ? '<div class="pl-note">' + notes.join('<br>') + '</div>' : '') +
     '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Month', 1) + th('Days') + th('Corporate') + th('Trees') + th('Pruned') + th('Watered') + th('Tree beds') +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -7544,7 +7567,7 @@ function renderPlanLive() {
 function planHead() {
   return '<div class="pl-head"><h2>2027 Plan</h2><button type="button" class="pl-btn" onclick="planReload()">↺ Reload</button></div>' +
     '<p class="pl-sub">Live from the workdays in the events tracker. Each number is planned / goal, and amber is under the goal. ' +
-    'Tap a month to move its days: a new date, lead or tree set saves to the tracker right away. Swap trades two days’ dates.</p>';
+    'Tap a month to move its days: a new date, lead or tree set saves to the tracker right away. Swap trades two days’ tree sets.</p>';
 }
 
 function planDayRows(ds, useCount) {
@@ -7552,13 +7575,16 @@ function planDayRows(ds, useCount) {
   const area = s => (s.name || s.label).split(' · ')[0];
   const areas = [];
   planSets.forEach(s => { if (areas.indexOf(area(s)) === -1) areas.push(area(s)); });
+  const onDay = {};
+  planDays().forEach(x => { if (x.key) (onDay[x.key] = onDay[x.key] || []).push(workplanFmt(x.r.date, { month: 'short', day: 'numeric' })); });
+  const byNum = (a, b) => (Number(a.num) || 999) - (Number(b.num) || 999);
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return '<div class="pl-days">' + ds.map(x => {
     const r = x.r, id = escHtml(String(r.id)), key = x.key;
     const picked = planSwapFrom === String(r.id);
     const opts = '<option value="none"' + (key ? '' : ' selected') + '>No trees</option>' + areas.map(a => '<optgroup label="' + escHtml(a) + '">' +
-      planSets.filter(s => area(s) === a).map(s => '<option value="' + escHtml(s.key) + '"' + (s.key === key ? ' selected' : '') + '>' + escHtml(planSetName(s)) + ' · ' + s.trees.length +
-        (useCount[s.key] && s.key !== key ? ' (in use)' : '') + '</option>').join('') + '</optgroup>').join('');
+      planSets.filter(s => area(s) === a).sort(byNum).map(s => '<option value="' + escHtml(s.key) + '"' + (s.key === key ? ' selected' : '') + '>' + escHtml(planSetLabel(s)) + ' · ' + s.trees.length + ' trees' +
+        (onDay[s.key] && s.key !== key ? ' (on ' + onDay[s.key].join(', ') + ')' : '') + '</option>').join('') + '</optgroup>').join('');
     const leads = PLAN_LEADS.concat(r.owner && PLAN_LEADS.indexOf(r.owner) === -1 ? [r.owner] : []);
     const lead = '<select aria-label="Lead" onchange="planMove(\'' + id + '\',\'owner\',this.value)">' +
       leads.map(o => '<option' + (o === r.owner ? ' selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select>';
@@ -7569,6 +7595,7 @@ function planDayRows(ds, useCount) {
       '<div class="pl-day-top"><input type="date" aria-label="Date" value="' + r.date + '" onchange="planMove(\'' + id + '\',\'date\',this.value)">' +
       '<span class="pl-dim">' + dow + warn + ' · ' + escHtml(x.type.replace('Volunteer: ', '')) + '</span>' +
       '<span class="pl-day-n"><b>' + x.n + '</b> trees' + (care ? '<small>' + care + '</small>' : '') + '</span></div>' +
+      (x.set ? '<div class="pl-setname"><b>Set ' + escHtml(String(x.set.num || '')) + '</b> · ' + escHtml(x.set.title || planSetName(x.set)) + '</div>' : '') +
       '<div class="pl-day-ctl">' + lead + '<select aria-label="Tree set" onchange="planMove(\'' + id + '\',\'set\',this.value)">' + opts + '</select>' +
       (x.n ? '<button type="button" class="pl-btn" onclick="planShowOnMap(\'' + id + '\')">Map</button>' : '') +
       '<button type="button" class="pl-btn' + (planSwapFrom === String(r.id) ? ' on' : '') + '" onclick="planSwapPick(\'' + id + '\')">' +
@@ -7639,7 +7666,7 @@ async function planMove(id, field, value) {
   planToast(ok ? 'Saved to the tracker' : 'Not saved. Check your connection and try again.', ok);
 }
 
-// ---- Swap two days: each day keeps its lead, type and trees and takes the other's date ----
+// ---- Swap tree sets: two days trade their tree sets; each day keeps its date and lead ----
 let planSwapFrom = null;
 
 function planSwapLabel(r) {
@@ -7653,27 +7680,52 @@ function planSwapPick(id) {
   if (planSwapFrom === String(id)) { planSwapFrom = null; renderPlanLive(); return; }
   const a = planRows.find(x => String(x.id) === planSwapFrom);
   planSwapFrom = null;
-  if (a) planSwap(a, r);
+  if (!a) return;
+  const sa = planCurrentSet(a), sb = planCurrentSet(r);
+  if (sa === sb) { planToast('Both days have the same tree set.', false); renderPlanLive(); return; }
+  planSwapSets(sa ? planSets.find(s => s.key === sa) : null, sb ? planSets.find(s => s.key === sb) : null, [a], [r]);
 }
 
 function planSwapCancel() { planSwapFrom = null; renderPlanLive(); }
 
-async function planSwap(a, b) {
-  const da = a.date, db = b.date;
-  a.date = db; b.date = da;
-  planOpen[Number(da.slice(5, 7)) - 1] = true;
-  planOpen[Number(db.slice(5, 7)) - 1] = true;
+function planSwapSetsForm(ev) {
+  ev.preventDefault();
+  const a = document.getElementById('pl-swap-a').value, b = document.getElementById('pl-swap-b').value;
+  const A = planSetByNum(a), B = planSetByNum(b);
+  if (!A || !B) { planToast('There’s no set ' + (!A ? a : b) + '. Sets run from 1 to ' + planSets.reduce((m, s) => Math.max(m, Number(s.num) || 0), 0) + '.', false); return; }
+  if (A === B) { planToast('Pick two different sets.', false); return; }
+  const daysWith = s => planRows.filter(r => planCurrentSet(r) === s.key);
+  return planSwapSets(A, B, daysWith(A), daysWith(B));
+}
+
+// Days that had set A get set B, and days that had set B get set A.
+// A set that's on no day just takes the other set's place.
+async function planSwapSets(A, B, daysA, daysB) {
+  if (!daysA.length && !daysB.length) { planToast('Neither set is on a day, so there’s nothing to swap.', false); return; }
+  const all = daysA.concat(daysB);
+  if (all.some(r => r.treeSet === undefined)) { planToast('A day’s tree set hasn’t loaded from the tracker yet. Tap Reload and try again.', false); return; }
+  const before = all.map(r => [r, r.treeSet]);
+  daysA.forEach(r => { r.treeSet = B ? B.key : 'none'; });
+  daysB.forEach(r => { r.treeSet = A ? A.key : 'none'; });
+  all.forEach(r => { planOpen[Number(r.date.slice(5, 7)) - 1] = true; });
   renderPlanLive();
   workplanRefreshLive();
-  const okA = await planSaveRow(a);
-  const okB = okA ? await planSaveRow(b) : false;
-  if (okA && okB) { planToast('Swapped ' + planSwapLabel(b) + ' and ' + planSwapLabel(a) + ', saved to the tracker', true); return; }
-  // Put both back; if the first one was saved, save it back too.
-  a.date = da; b.date = db;
-  if (okA) await planSaveRow(a);
-  renderPlanLive();
-  workplanRefreshLive();
-  planToast('Not swapped. Check your connection and try again.', false);
+  const saved = [];
+  for (const r of all) {
+    if (!(await planSaveRow(r))) {
+      before.forEach(([row, k]) => { row.treeSet = k; });
+      for (const row of saved) await planSaveRow(row);
+      renderPlanLive();
+      workplanRefreshLive();
+      planToast('Not swapped. Check your connection and try again.', false);
+      return;
+    }
+    saved.push(r);
+  }
+  const when = ds => ds.map(r => workplanFmt(r.date, { month: 'short', day: 'numeric' })).join(', ');
+  const where = (s, ds) => s ? 'set ' + s.num + (ds.length ? ' is now on ' + when(ds) : ' is now on no day') : (ds.length ? when(ds) + ' now has no trees' : '');
+  const msg = [where(B, daysA), where(A, daysB)].filter(Boolean).join(', and ');
+  planToast(msg.charAt(0).toUpperCase() + msg.slice(1) + '. Saved to the tracker.', true);
 }
 
 // ---- The 2027 Work Plan map layer, built from the same live days ----
@@ -7739,10 +7791,10 @@ function planWorkplanData() {
       if (last && last.street === t[5]) last.trees.push(t);
       else stops.push({ street: t[5], trees: [t] });
     });
-    stops.forEach(st => { st.seg = planSetName(x.set); st.label = st.street; st.whole = false; });
+    stops.forEach(st => { st.seg = planSetLabel(x.set); st.label = st.street; st.whole = false; });
     const tiers = { '3': 0, '2': 0, '1': 0 };
     trees.forEach(t => { tiers[String(t[3])] = (tiers[String(t[3])] || 0) + 1; });
-    return { id: String(x.r.id), date: x.r.date, n: x.n, tiers, stops, lead: x.r.owner || '', title: planSetName(x.set), type: x.type.replace('Volunteer: ', '') };
+    return { id: String(x.r.id), date: x.r.date, n: x.n, tiers, stops, lead: x.r.owner || '', setNum: x.set.num || '', title: planSetLabel(x.set), type: x.type.replace('Volunteer: ', '') };
   });
   return { title: '2027 Work Plan', live: true, days };
 }
@@ -7762,7 +7814,7 @@ function workplanRefreshLive() {
 
 function workplanOptions() {
   return workplanData.days.map((d, i) =>
-    `<option value="${i}">${workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${d.n} trees${d.lead ? ' · ' + escHtml(d.lead) : ''}</option>`).join('');
+    `<option value="${i}">${workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}${d.setNum ? ' · Set ' + d.setNum : ''} · ${d.n} trees${d.lead ? ' · ' + escHtml(d.lead) : ''}</option>`).join('');
 }
 
 function planShowOnMap(id) {
@@ -14079,7 +14131,7 @@ function raSubmitAssessmentInner() {
     var days = workplanData.days, i = workplanDay, day = days[i];
     var opts = days.map(function (d, k) {
       return '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' +
-        esc(workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ' + d.n + ' trees' + (d.lead ? ' · ' + esc(d.lead) : '') + '</option>';
+        esc(workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })) + (d.setNum ? ' · Set ' + d.setNum : '') + ' · ' + d.n + ' trees' + (d.lead ? ' · ' + esc(d.lead) : '') + '</option>';
     }).join('');
     var stops = day.stops.map(function (s, k) {
       return '<li><button type="button" data-stop="' + k + '"><span class="n">' + (k + 1) + '</span><span>' + esc(s.label) +
