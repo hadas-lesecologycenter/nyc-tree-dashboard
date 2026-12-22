@@ -7303,6 +7303,7 @@ function showWorkPlanDay(i, fit = true) {
   // Live plan: pins sit on each block's first tree and the route runs tree to
   // tree in walking order, so it follows the streets.
   const centers = workplanData.live ? day.stops.map(st => [st.trees[0][1], st.trees[0][2]]) : day.stops.map(workplanStopCenter);
+  const path = workplanData.live ? day.stops.flatMap(st => st.trees.map(t => [t[1], t[2]])) : centers;
   if (workplanData.live) {
     // Solid along each street; a light dashed hop from one street to the next.
     day.stops.forEach((st, k) => {
