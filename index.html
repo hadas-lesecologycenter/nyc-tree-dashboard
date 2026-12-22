@@ -7334,7 +7334,7 @@ function showWorkPlanDay(i, fit = true) {
   if (summary) {
     summary.innerHTML = `<b>${workplanFmt(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}</b><br>` +
       (day.title ? `${escHtml(day.title)}${day.lead ? ' · ' + escHtml(day.lead) : ''}<br>` : '') +
-      `${day.n} trees · ${day.stops.length} ${day.stops.length === 1 ? 'block' : 'blocks'} · ` +
+      `${day.n} trees · ${day.stops.length} ${workplanData.live ? (day.stops.length === 1 ? 'stop' : 'stops') : (day.stops.length === 1 ? 'block' : 'blocks')} · ` +
       `${day.tiers['3']} Tier 3 · ${day.tiers['2']} Tier 2 · ${day.tiers['1']} Tier 1`;
   }
   const list = document.getElementById('wp-stops');
@@ -14050,7 +14050,7 @@ function raSubmitAssessmentInner() {
     if (!PUBLIC) {
       html += '<div class="m-sec">Plans</div>' +
         '<button type="button" class="m-card" id="m-walk-plan" aria-pressed="' + planOn + '"><span class="ic">📅</span>' +
-        '<span><b>2027 Work Plan</b><small>One field day at a time, blocks in walking order</small></span><span class="st">' + (planOn ? 'On' : 'Show') + '</span></button>' +
+        '<span><b>2027 Work Plan</b><small>One field day at a time, trees in walking order</small></span><span class="st">' + (planOn ? 'On' : 'Show') + '</span></button>' +
         '<div class="m-plan" id="m-plan"></div>';
     }
     openSheet('walks', 'Walks and plans', html);
@@ -14092,7 +14092,7 @@ function raSubmitAssessmentInner() {
       '<button type="button" id="m-plan-next" aria-label="Next work day"' + (i === days.length - 1 ? ' disabled' : '') + '>→</button></div>' +
       '<div class="m-plan-sum"><b>' + esc(workplanFmt(day.date, { weekday: 'long', month: 'long', day: 'numeric' })) + '</b><br>' +
       (day.title ? esc(day.title) + (day.lead ? ' · ' + esc(day.lead) : '') + '<br>' : '') +
-      day.n + ' trees · ' + day.stops.length + (day.stops.length === 1 ? ' block' : ' blocks') + ' · ' +
+      day.n + ' trees · ' + day.stops.length + (workplanData.live ? (day.stops.length === 1 ? ' stop' : ' stops') : (day.stops.length === 1 ? ' block' : ' blocks')) + ' · ' +
       day.tiers['3'] + ' Tier 3 · ' + day.tiers['2'] + ' Tier 2 · ' + day.tiers['1'] + ' Tier 1</div>' +
       '<ol class="m-stops">' + stops + '</ol>' +
       (gmap && gmap.href && gmap.getAttribute('href') !== '#' ? '<div class="m-btns"><a class="m-btn ghost" target="_blank" rel="noopener" href="' + esc(gmap.href) + '">Walking route in Google Maps ↗</a></div>' : '');
