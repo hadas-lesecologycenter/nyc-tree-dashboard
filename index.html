@@ -7465,10 +7465,19 @@ function planLoad(force) {
   return planLoading;
 }
 
+// Tree sets have a fixed number (key "56") and no date. A workday reserves a
+// set by holding its number in Tree Set; days saved before Dec 22 2026 hold the
+// set's old date key, which "was" maps back.
+function planFindSet(value) {
+  if (value === undefined || value === null || value === '' || value === 'none') return null;
+  const v = planSetKey(String(value));
+  return (planSets || []).find(s => s.key === v || s.was === v) || null;
+}
+
 function planCurrentSet(r) {
   if (r.treeSet === 'none') return '';
-  if (r.treeSet) return r.treeSet;
-  return (planSets || []).some(s => s.key === r.date) ? r.date : '';
+  const s = r.treeSet ? planFindSet(r.treeSet) : (planSets || []).find(x => x.was === r.date);
+  return s ? s.key : '';
 }
 
 function planDayType(r) {
@@ -7552,7 +7561,7 @@ function renderPlanLive() {
   const doubles = Object.keys(useCount).filter(k => useCount[k] > 1);
   const noSet = info.filter(x => !x.set);
   const notes = [];
-  if (unusedN) notes.push(unusedN + ' trees are not on any day yet. To schedule them, pick ' + unused.map(s => '“' + escHtml(planSetLabel(s)) + '”').join(' or ') + ' as a day’s tree set, or swap it with a set that’s on a day.');
+  if (unusedN) notes.push(unused.length + ' tree set' + (unused.length > 1 ? 's' : '') + ' (' + unusedN + ' trees) ' + (unused.length > 1 ? 'are' : 'is') + ' free, not reserved by any workday. Reserve one from a workday’s “Select a tree set” step on the events dashboard, or pick it below.');
   if (doubles.length) notes.push(doubles.length + ' tree set' + (doubles.length > 1 ? 's are' : ' is') + ' on more than one day, so those trees count twice.');
   if (noSet.length) notes.push(noSet.length + ' day' + (noSet.length > 1 ? 's have' : ' has') + ' no trees yet.');
   const th = (t, left) => '<th' + (left ? ' class="pl-left"' : '') + '>' + t + '</th>';
@@ -7573,7 +7582,28 @@ function renderPlanLive() {
     '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Month', 1) + th('Days') + th('Corporate') + th('Trees') + th('Pruned') + th('Watered') + th('Tree beds') +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<h3 class="pl-h3">Leads</h3><div class="pl-scroll" style="max-width:520px"><table class="pl-table pl-leads"><thead><tr>' + th('Lead', 1) + th('Days') + th('Corporate') + th('Trees') +
-    '</tr></thead><tbody>' + leadRows + '</tbody></table></div>';
+    '</tr></thead><tbody>' + leadRows + '</tbody></table></div>' + planSetsTable(info);
+}
+
+// Every tree set and the workday that has reserved it, as the events dashboard shows them.
+let planSetsShowAll = false;
+function planSetsTable(info) {
+  const by = {};
+  info.forEach(x => { if (x.key) (by[x.key] = by[x.key] || []).push(x.r); });
+  const sets = planSets.slice().sort((a, b) => (Number(a.num) || 999) - (Number(b.num) || 999));
+  const free = sets.filter(s => !by[s.key]);
+  const shown = planSetsShowAll ? sets : free;
+  const rows = shown.map(s => {
+    const rs = by[s.key] || [];
+    const who = rs.length ? rs.map(r => workplanFmt(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + (r.owner ? ' · ' + escHtml(r.owner) : '')).join('<br>') : '<b class="pl-under">Free</b>';
+    return '<tr><td class="pl-num"><b>' + escHtml(String(s.num || '')) + '</b></td><td>' + escHtml(s.title || planSetName(s)) + '</td><td class="pl-num">' + s.trees.length + '</td><td>' + who + '</td></tr>';
+  }).join('');
+  const th = (t, left) => '<th' + (left ? ' class="pl-left"' : '') + '>' + t + '</th>';
+  return '<div class="pl-head" style="margin-top:22px"><h3 class="pl-h3" style="margin:0">Tree sets</h3>' +
+    '<button type="button" class="pl-btn" onclick="planSetsShowAll=!planSetsShowAll;renderPlanLive()">' + (planSetsShowAll ? 'Show free only' : 'Show all ' + sets.length) + '</button></div>' +
+    '<p class="pl-sub" style="margin:6px 0 8px">' + (sets.length - free.length) + ' reserved, ' + free.length + ' free. A workday reserves a set in its “Select a tree set” step on the events dashboard.</p>' +
+    (rows ? '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Set') + th('Where', 1) + th('Trees') + th('Reserved for', 1) + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<div class="pl-dim">Every set is reserved.</div>');
 }
 
 function planHead() {
@@ -7596,7 +7626,7 @@ function planDayRows(ds, useCount) {
     const picked = planSwapFrom === String(r.id);
     const opts = '<option value="none"' + (key ? '' : ' selected') + '>No trees</option>' + areas.map(a => '<optgroup label="' + escHtml(a) + '">' +
       planSets.filter(s => area(s) === a).sort(byNum).map(s => '<option value="' + escHtml(s.key) + '"' + (s.key === key ? ' selected' : '') + '>' + escHtml(planSetLabel(s)) + ' · ' + s.trees.length + ' trees' +
-        (onDay[s.key] && s.key !== key ? ' (on ' + onDay[s.key].join(', ') + ')' : '') + '</option>').join('') + '</optgroup>').join('');
+        (onDay[s.key] && s.key !== key ? ' (reserved ' + onDay[s.key].join(', ') + ')' : '') + '</option>').join('') + '</optgroup>').join('');
     const leads = PLAN_LEADS.concat(r.owner && PLAN_LEADS.indexOf(r.owner) === -1 ? [r.owner] : []);
     const lead = '<select aria-label="Lead" onchange="planMove(\'' + id + '\',\'owner\',this.value)">' +
       leads.map(o => '<option' + (o === r.owner ? ' selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select>';
