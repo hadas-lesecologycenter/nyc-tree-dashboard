@@ -1046,6 +1046,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .pl-btn:hover { border-color: var(--accent); color: var(--accent); }
   .pl-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 10000; box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: 90vw; text-align: center; }
   .pl-toast.bad { background: #b91c1c; }
+  .pl-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pl-day.pl-picked { background: #e8f3ec; }
+  .pl-swapbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #e8f3ec; border: 1px solid #b7d7c2; color: #1b5e3b; border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; line-height: 1.45; }
   @media (max-width: 768px) {
     #plan-box { padding: 14px 12px 110px; }
     .pl-table th, .pl-table td { padding: 7px 6px; }
@@ -7292,12 +7295,19 @@ function showWorkPlanDay(i, fit = true) {
   });
 
   const renderer = L.svg({ pane: 'workplan' });
-  const centers = day.stops.map(workplanStopCenter);
-  if (centers.length > 1) {
-    L.polyline(centers, { renderer, pane: 'workplan', color: '#2c2a24', weight: 2, opacity: 0.5,
-      dashArray: '5 5', interactive: false }).addTo(workplanLayer);
+  // Live plan: pins sit on each block's first tree and the route runs tree to
+  // tree in walking order, so it follows the streets.
+  const centers = workplanData.live ? day.stops.map(st => [st.trees[0][1], st.trees[0][2]]) : day.stops.map(workplanStopCenter);
+  const path = workplanData.live ? day.stops.flatMap(st => st.trees.map(t => [t[1], t[2]])) : centers;
+  if (path.length > 1) {
+    L.polyline(path, { renderer, pane: 'workplan', color: '#1f2a24', weight: 3, opacity: 0.75,
+      dashArray: workplanData.live ? null : '5 5', lineJoin: 'round', interactive: false }).addTo(workplanLayer);
   }
-  const radius = getMarkerSize() / 2 + 2;
+  const radius = getMarkerSize() / 2 + 3;
+  day.stops.forEach(stop => stop.trees.forEach(([, lat, lng]) => {
+    L.circleMarker([lat, lng], { renderer, pane: 'workplan', radius: radius + 4, stroke: true, color: '#1f2a24', weight: 2,
+      fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(workplanLayer);
+  }));
   const points = [];
   day.stops.forEach((stop, k) => {
     stop.trees.forEach(([id, lat, lng, tier, tasks]) => {
@@ -7336,7 +7346,7 @@ function showWorkPlanDay(i, fit = true) {
   }
   const gmap = document.getElementById('wp-gmap');
   if (gmap) {
-    const c = centers.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5));
+    const c = (workplanData.live && path.length > 1 ? centers.concat([path[path.length - 1]]) : centers).map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5));
     let url;
     if (c.length === 1) url = 'https://www.google.com/maps/search/?api=1&query=' + c[0];
     else {
@@ -7518,7 +7528,12 @@ function renderPlanLive() {
   if (doubles.length) notes.push(doubles.length + ' tree set' + (doubles.length > 1 ? 's are' : ' is') + ' on more than one day, so those trees count twice.');
   if (noSet.length) notes.push(noSet.length + ' day' + (noSet.length > 1 ? 's have' : ' has') + ' no trees yet.');
   const th = (t, left) => '<th' + (left ? ' class="pl-left"' : '') + '>' + t + '</th>';
-  box.innerHTML = planHead() +
+  const from = planSwapFrom !== null ? planRows.find(x => String(x.id) === planSwapFrom) : null;
+  if (planSwapFrom !== null && !from) planSwapFrom = null;
+  const swapBar = from ? '<div class="pl-swapbar"><span>Swapping <b>' + escHtml(planSwapLabel(from)) +
+    '</b>. Tap “Swap with this” on the other day. Each day keeps its lead and trees and takes the other’s date.</span>' +
+    '<button type="button" class="pl-btn" onclick="planSwapCancel()">Cancel</button></div>' : '';
+  box.innerHTML = planHead() + swapBar +
     (notes.length ? '<div class="pl-note">' + notes.join('<br>') + '</div>' : '') +
     '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Month', 1) + th('Days') + th('Corporate') + th('Trees') + th('Pruned') + th('Watered') + th('Tree beds') +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -7529,7 +7544,7 @@ function renderPlanLive() {
 function planHead() {
   return '<div class="pl-head"><h2>2027 Plan</h2><button type="button" class="pl-btn" onclick="planReload()">↺ Reload</button></div>' +
     '<p class="pl-sub">Live from the workdays in the events tracker. Each number is planned / goal, and amber is under the goal. ' +
-    'Tap a month to move its days: a new date, lead or tree set saves to the tracker right away.</p>';
+    'Tap a month to move its days: a new date, lead or tree set saves to the tracker right away. Swap trades two days’ dates.</p>';
 }
 
 function planDayRows(ds, useCount) {
@@ -7540,6 +7555,7 @@ function planDayRows(ds, useCount) {
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return '<div class="pl-days">' + ds.map(x => {
     const r = x.r, id = escHtml(String(r.id)), key = x.key;
+    const picked = planSwapFrom === String(r.id);
     const opts = '<option value="none"' + (key ? '' : ' selected') + '>No trees</option>' + areas.map(a => '<optgroup label="' + escHtml(a) + '">' +
       planSets.filter(s => area(s) === a).map(s => '<option value="' + escHtml(s.key) + '"' + (s.key === key ? ' selected' : '') + '>' + escHtml(planSetName(s)) + ' · ' + s.trees.length +
         (useCount[s.key] && s.key !== key ? ' (in use)' : '') + '</option>').join('') + '</optgroup>').join('');
@@ -7549,12 +7565,14 @@ function planDayRows(ds, useCount) {
     const care = [x.pr ? x.pr + ' prune' : '', x.wa ? x.wa + ' water' : '', x.bd ? x.bd + ' tree beds' : ''].filter(Boolean).join(', ');
     const dow = DOW[x.dow];
     const warn = (dow === 'Tue' || dow === 'Fri') ? ' <span class="pl-under" title="Tuesdays and Fridays are compost and mulch days">⚠</span>' : '';
-    return '<div class="pl-day">' +
+    return '<div class="pl-day' + (picked ? ' pl-picked' : '') + '">' +
       '<div class="pl-day-top"><input type="date" aria-label="Date" value="' + r.date + '" onchange="planMove(\'' + id + '\',\'date\',this.value)">' +
       '<span class="pl-dim">' + dow + warn + ' · ' + escHtml(x.type.replace('Volunteer: ', '')) + '</span>' +
       '<span class="pl-day-n"><b>' + x.n + '</b> trees' + (care ? '<small>' + care + '</small>' : '') + '</span></div>' +
       '<div class="pl-day-ctl">' + lead + '<select aria-label="Tree set" onchange="planMove(\'' + id + '\',\'set\',this.value)">' + opts + '</select>' +
-      (x.n ? '<button type="button" class="pl-btn" onclick="planShowOnMap(\'' + id + '\')">Map</button>' : '') + '</div></div>';
+      (x.n ? '<button type="button" class="pl-btn" onclick="planShowOnMap(\'' + id + '\')">Map</button>' : '') +
+      '<button type="button" class="pl-btn' + (planSwapFrom === String(r.id) ? ' on' : '') + '" onclick="planSwapPick(\'' + id + '\')">' +
+      (planSwapFrom === null ? 'Swap' : planSwapFrom === String(r.id) ? 'Swapping…' : 'Swap with this') + '</button></div></div>';
   }).join('') + '</div>';
 }
 
@@ -7578,6 +7596,24 @@ function planToast(msg, ok) {
   setTimeout(() => t.remove(), 2600);
 }
 
+async function planSaveRow(r) {
+  const ev = {
+    id: r.id, name: r.name, owner: r.owner || '', supporting: r.supporting || '', date: r.date,
+    time: r.time || '', endTime: r.endTime || '', location: r.location || '', category: r.category || '',
+    type: r.type || 'WORKDAY', status: r.status || 'Planning', notes: r.notes || '',
+    brief: r.brief || 'No', eventbrite: r.eventbrite || 'No', calendar: r.calendar || 'No', comms: r.comms || 'No',
+    coordConfirm: r.coordConfirm || 'No', opsCheckin: r.opsCheckin || 'No', reminder: r.reminder || 'No',
+    scouting: r.scouting || 'No', equipment: r.equipment || 'No', report: r.report || 'No',
+    treeMap: r.treeMap || 'No', thankYou: r.thankYou || 'No', treeSet: r.treeSet
+  };
+  try {
+    const params = new URLSearchParams({ action: 'syncEvent', data: JSON.stringify(ev) });
+    const res = await fetch(PLAN_EVENTS_URL + '?' + params, { cache: 'no-store' });
+    const out = await res.json();
+    return !!out.success;
+  } catch (e) { console.warn('2027 plan save failed:', e); return false; }
+}
+
 async function planMove(id, field, value) {
   const r = (planRows || []).find(x => String(x.id) === String(id));
   if (!r) return;
@@ -7594,22 +7630,7 @@ async function planMove(id, field, value) {
   }
   renderPlanLive();
   workplanRefreshLive();
-  const ev = {
-    id: r.id, name: r.name, owner: r.owner || '', supporting: r.supporting || '', date: r.date,
-    time: r.time || '', endTime: r.endTime || '', location: r.location || '', category: r.category || '',
-    type: r.type || 'WORKDAY', status: r.status || 'Planning', notes: r.notes || '',
-    brief: r.brief || 'No', eventbrite: r.eventbrite || 'No', calendar: r.calendar || 'No', comms: r.comms || 'No',
-    coordConfirm: r.coordConfirm || 'No', opsCheckin: r.opsCheckin || 'No', reminder: r.reminder || 'No',
-    scouting: r.scouting || 'No', equipment: r.equipment || 'No', report: r.report || 'No',
-    treeMap: r.treeMap || 'No', thankYou: r.thankYou || 'No', treeSet: r.treeSet
-  };
-  let ok = false;
-  try {
-    const params = new URLSearchParams({ action: 'syncEvent', data: JSON.stringify(ev) });
-    const res = await fetch(PLAN_EVENTS_URL + '?' + params, { cache: 'no-store' });
-    const out = await res.json();
-    ok = !!out.success;
-  } catch (e) { console.warn('2027 plan save failed:', e); }
+  const ok = await planSaveRow(r);
   if (!ok) {
     Object.assign(r, before);
     renderPlanLive();
@@ -7618,10 +7639,92 @@ async function planMove(id, field, value) {
   planToast(ok ? 'Saved to the tracker' : 'Not saved. Check your connection and try again.', ok);
 }
 
+// ---- Swap two days: each day keeps its lead, type and trees and takes the other's date ----
+let planSwapFrom = null;
+
+function planSwapLabel(r) {
+  return workplanFmt(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + (r.owner ? ' · ' + r.owner : '');
+}
+
+function planSwapPick(id) {
+  const r = (planRows || []).find(x => String(x.id) === String(id));
+  if (!r) return;
+  if (planSwapFrom === null) { planSwapFrom = String(id); renderPlanLive(); return; }
+  if (planSwapFrom === String(id)) { planSwapFrom = null; renderPlanLive(); return; }
+  const a = planRows.find(x => String(x.id) === planSwapFrom);
+  planSwapFrom = null;
+  if (a) planSwap(a, r);
+}
+
+function planSwapCancel() { planSwapFrom = null; renderPlanLive(); }
+
+async function planSwap(a, b) {
+  const da = a.date, db = b.date;
+  a.date = db; b.date = da;
+  planOpen[Number(da.slice(5, 7)) - 1] = true;
+  planOpen[Number(db.slice(5, 7)) - 1] = true;
+  renderPlanLive();
+  workplanRefreshLive();
+  const okA = await planSaveRow(a);
+  const okB = okA ? await planSaveRow(b) : false;
+  if (okA && okB) { planToast('Swapped ' + planSwapLabel(b) + ' and ' + planSwapLabel(a) + ', saved to the tracker', true); return; }
+  // Put both back; if the first one was saved, save it back too.
+  a.date = da; b.date = db;
+  if (okA) await planSaveRow(a);
+  renderPlanLive();
+  workplanRefreshLive();
+  planToast('Not swapped. Check your connection and try again.', false);
+}
+
 // ---- The 2027 Work Plan map layer, built from the same live days ----
 function planStreet(addr) {
   return String(addr || '').replace(/^(near|on|opp\.?|opposite)\s+/i, '').replace(/,\s*no address$/i, '')
     .replace(/^[\d\-–A-Za-z]*\d[\dA-Za-z\-–]*\s+/, '').trim();
+}
+
+// Walking order for a day: trees within each block run end to end (nearest
+// neighbour from the block's outermost tree), and blocks follow on from the
+// nearest end of the next block, so the route line stays on the streets.
+function planDist(a, b) { const dy = (a[1] - b[1]) * 111000, dx = (a[2] - b[2]) * 84000; return Math.sqrt(dx * dx + dy * dy); }
+function planChain(trees) {
+  if (trees.length < 3) return trees.slice();
+  const c = [trees.reduce((s, t) => s + t[1], 0) / trees.length, trees.reduce((s, t) => s + t[2], 0) / trees.length];
+  let start = 0, far = -1;
+  trees.forEach((t, i) => { const d = planDist(t, [null, c[0], c[1]]); if (d > far) { far = d; start = i; } });
+  const left = trees.slice(), out = [left.splice(start, 1)[0]];
+  while (left.length) {
+    const last = out[out.length - 1];
+    let k = 0, best = Infinity;
+    left.forEach((t, i) => { const d = planDist(last, t); if (d < best) { best = d; k = i; } });
+    out.push(left.splice(k, 1)[0]);
+  }
+  return out;
+}
+function planWalkOrder(groups) {
+  groups.forEach(g => { g.trees = planChain(g.trees); });
+  if (groups.length < 2) return groups;
+  // Start with the block farthest from the day's middle, then always walk to the nearest end of a block left.
+  const all = groups.flatMap(g => g.trees);
+  const mid = [null, all.reduce((s, t) => s + t[1], 0) / all.length, all.reduce((s, t) => s + t[2], 0) / all.length];
+  const left = groups.slice();
+  let first = 0, far = -1;
+  left.forEach((g, i) => { const d = Math.max(planDist(g.trees[0], mid), planDist(g.trees[g.trees.length - 1], mid)); if (d > far) { far = d; first = i; } });
+  let cur = left.splice(first, 1)[0];
+  if (planDist(cur.trees[0], mid) < planDist(cur.trees[cur.trees.length - 1], mid)) cur.trees.reverse();
+  const out = [cur];
+  while (left.length) {
+    const end = cur.trees[cur.trees.length - 1];
+    let k = 0, rev = false, best = Infinity;
+    left.forEach((g, i) => {
+      const d0 = planDist(end, g.trees[0]), d1 = planDist(end, g.trees[g.trees.length - 1]);
+      if (d0 < best) { best = d0; k = i; rev = false; }
+      if (d1 < best) { best = d1; k = i; rev = true; }
+    });
+    cur = left.splice(k, 1)[0];
+    if (rev) cur.trees.reverse();
+    out.push(cur);
+  }
+  return out;
 }
 
 function planWorkplanData() {
@@ -7637,8 +7740,7 @@ function planWorkplanData() {
       const st = planStreet(t.addr);
       if (st) byBlk[b].streets[st] = (byBlk[b].streets[st] || 0) + 1;
     });
-    groups.sort((a, b) => a.blk.localeCompare(b.blk));
-    const stops = groups.filter(g => g.trees.length).map(g => {
+    const stops = planWalkOrder(groups.filter(g => g.trees.length)).map(g => {
       const st = Object.keys(g.streets).sort((a, b) => g.streets[b] - g.streets[a]).slice(0, 2).join(' & ');
       return { seg: planSetName(x.set), label: (g.blk !== '·' ? 'Block ' + g.blk + ' · ' : '') + (st || planSetName(x.set)), whole: false, trees: g.trees };
     });
