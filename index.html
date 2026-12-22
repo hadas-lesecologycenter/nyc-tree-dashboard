@@ -7220,6 +7220,17 @@ let workplanLayer = null;
 let workplanVisible = false;
 let workplanLoading = false;
 let workplanDay = 0;
+let workplanNoTracker = false;
+
+// Try the 2027 Work Plan layer again after it failed to load.
+function workplanRetry() {
+  const cb = document.getElementById('layer-workplan');
+  if (cb) cb.checked = true;
+  workplanVisible = false;
+  workplanData = null;
+  toggleWorkPlanFromPanel();
+  if (window.mUI && window.mUI.openWalks && document.body.classList.contains('m-tabs-on')) window.mUI.openWalks();
+}
 
 function workplanPane() {
   if (!mapInstance) return null;
@@ -7256,8 +7267,11 @@ function toggleWorkPlanFromPanel() {
   workplanLoading = true;
   planLoad()
     .then(() => {
-      if (!planRows || !planSets) throw new Error(planError || 'plan');
+      // If the tracker didn't answer, still show every set (as not reserved).
+      if (!planSets) throw new Error(planError || 'plan');
+      workplanNoTracker = !planRows;
       const data = workplanData = planWorkplanData();
+      if (workplanNoTracker) planToast('The 2027 workdays didn’t load, so the map shows every tree set as not reserved. Tap Reload on the 2027 Plan to try again.', false);
       if (!data.days.length) throw new Error('no days');
       const sel = document.getElementById('wp-day');
       if (sel) sel.innerHTML = workplanOptions();
@@ -7444,8 +7458,13 @@ function planLoad(force) {
   if (!force && planRows && planSets) return Promise.resolve();
   planError = '';
   const sets = planSets ? Promise.resolve(planSets)
-    : fetch(PLAN_SETS_URL, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('sets ' + r.status); return r.json(); });
-  const rows = fetch(PLAN_EVENTS_URL, { cache: 'no-store' }).then(r => r.text()).then(text => {
+    : fetch(PLAN_SETS_URL, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('sets ' + r.status); return r.json(); })
+      .then(s => { planSets = s; return s; });  // kept even if the tracker fails, so the map can still show the sets
+  // The tracker's Apps Script can be slow to wake up; give it 30 seconds.
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 30000) : null;
+  const rows = fetch(PLAN_EVENTS_URL, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(r => r.text()).then(text => {
+    if (timer) clearTimeout(timer);
     let data;
     try { data = JSON.parse(text); } catch (e) { throw new Error('tracker'); }
     if (!data.success || !data.events) throw new Error('tracker');
@@ -14237,9 +14256,16 @@ function raSubmitAssessmentInner() {
     var box = $('m-plan');
     if (!box || sheetKind !== 'walks') return;
     if (typeof workplanData === 'undefined' || !workplanData) {
-      box.innerHTML = '<div class="m-empty">Loading the work plan…</div>';
-      if ((tries || 0) < 40) setTimeout(function () { renderPlan((tries || 0) + 1); }, 250);
-      else box.innerHTML = '<div class="m-empty">The work plan didn’t load. Check your connection and try again.</div>';
+      // Keep waiting while the plan is still loading (the tracker can take a while);
+      // only say it failed once the load has ended without data.
+      var busy = typeof workplanLoading !== 'undefined' && workplanLoading;
+      if (busy || (tries || 0) < 8) {
+        box.innerHTML = '<div class="m-empty">Loading the work plan…</div>';
+        setTimeout(function () { renderPlan((tries || 0) + 1); }, 400);
+      } else {
+        box.innerHTML = '<div class="m-empty">The work plan didn’t load. Check your connection.<br><button type="button" class="m-btn ghost" id="m-plan-retry" style="margin-top:8px">Try again</button></div>';
+        if ($('m-plan-retry')) $('m-plan-retry').onclick = function () { workplanRetry(); };
+      }
       return;
     }
     var days = workplanData.days, i = workplanDay, day = days[i];
