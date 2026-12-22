@@ -1011,6 +1011,46 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   /* STATS VIEW */
   #stats-view { overflow-y: auto; padding: 24px; gap: 20px; }
+  #plan-view { overflow-y: auto; }
+  #plan-view.active { display: block; }
+  #plan-box { max-width: 900px; margin: 0 auto; padding: 24px 24px 60px; font-size: 13px; color: var(--text); }
+  .pl-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .pl-head h2 { font-family: 'Lora', serif; font-size: 22px; margin: 0; color: var(--text); }
+  .pl-sub { color: var(--text2); margin: 6px 0 14px; line-height: 1.5; }
+  .pl-h3 { font-family: 'Lora', serif; font-size: 16px; margin: 22px 0 8px; }
+  .pl-note { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 10px; padding: 9px 12px; margin-bottom: 14px; line-height: 1.5; }
+  .pl-scroll { overflow-x: auto; background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; }
+  .pl-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .pl-table th { text-align: right; padding: 8px 10px; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); white-space: nowrap; border-bottom: 1px solid var(--border); }
+  .pl-table th.pl-left { text-align: left; }
+  .pl-table td { padding: 8px 10px; border-top: 1px solid var(--border); }
+  .pl-num { text-align: right; white-space: nowrap; }
+  .pl-dim { color: var(--text3); }
+  .pl-ok { color: var(--accent); }
+  .pl-under { color: #b45309; }
+  .pl-month { cursor: pointer; }
+  .pl-month:hover td { background: var(--bg); }
+  .pl-total td { font-weight: 700; border-top: 2px solid var(--border2); }
+  .pl-leads { max-width: 520px; }
+  .pl-days-cell { padding: 0 !important; background: var(--bg); }
+  .pl-days { display: flex; flex-direction: column; }
+  .pl-day { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .pl-day:first-child { border-top: 0; }
+  .pl-day-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pl-day-n { margin-left: auto; text-align: right; white-space: nowrap; }
+  .pl-day-n small { display: block; color: var(--text2); font-size: 11px; }
+  .pl-day-ctl { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pl-day input, .pl-day select { padding: 6px 8px; border: 1px solid var(--border2); border-radius: 10px; background: var(--bg2); color: var(--text); font: inherit; font-size: 12.5px; }
+  .pl-day-ctl select:nth-child(2) { flex: 1; min-width: 180px; max-width: 100%; }
+  .pl-btn { padding: 6px 12px; border: 1px solid var(--border2); border-radius: 999px; background: var(--bg2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .pl-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .pl-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 10000; box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: 90vw; text-align: center; }
+  .pl-toast.bad { background: #b91c1c; }
+  @media (max-width: 768px) {
+    #plan-box { padding: 14px 12px 110px; }
+    .pl-table th, .pl-table td { padding: 7px 6px; }
+    body.m-tabs-on .pl-toast { bottom: calc(var(--m-tab-h, 64px) + 16px); }
+  }
   .summary-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; flex-shrink: 0; }
   .stat-card {
     background: var(--bg2); border: 1px solid var(--border);
@@ -1596,6 +1636,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <button class="nav-btn" id="myblock-nav-btn" onclick="switchView('myblock',event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-7"/><path d="M12 15c-4 0-7-3-7-7 0-1 .2-2 .5-3C9 5 12 7.5 12 11c0-3.5 3-6 6.5-6 .3 1 .5 2 .5 3 0 4-3 7-7 7z"/></svg>Tree Care</button>
     <button class="nav-btn" onclick="switchView('calls',event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>311 Calls</button>
     <button class="nav-btn" onclick="switchView('risk',event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6M10 2h4a1 1 0 0 1 1 1v1h2a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2V3a1 1 0 0 1 1-1z"/><path d="m9 13 2 2 4-4"/></svg>Health Assessment</button>
+    <button class="nav-btn pv-hide" onclick="switchView('plan',event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>2027 Plan</button>
     <button class="nav-btn" onclick="switchView('about',event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>About</button>
   </nav>
 </header>
@@ -2738,6 +2779,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
   </div>
 
   <!-- HEALTH ASSESSMENT VIEW -->
+  <div id="plan-view" class="view pv-hide">
+    <div id="plan-box"></div>
+  </div>
+
   <div id="risk-view" class="view">
     <div style="display:flex;flex-direction:column;height:100%;overflow:hidden">
       <div style="padding:14px 20px 10px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--bg2)">
@@ -5351,6 +5396,7 @@ function switchView(view, evt) {
       });
     }
     if (view === 'risk') { setTimeout(raInit, 50); }
+    if (view === 'plan') renderPlanLive();
     syncMobileViewFab();
     console.log('switchView completed for:', view);
   } catch(err) {
@@ -7153,11 +7199,11 @@ function toggleSegmentsFromPanel() {
 }
 
 // ========== 2027 WORK PLAN ==========
-// One field day at a time from data/work-plan-2027.json: the day's trees in
-// their tier colours, a numbered pin on each block segment in walking order,
-// and the stop list in the Map Controls panel. Each day is made of whole block
-// segments; "whole block" marks a segment where every tree on it is in the plan.
-const WORKPLAN_URL = 'data/work-plan-2027.json';
+// One field day at a time from the live 2027 plan (the workdays in the events
+// tracker and their tree sets, see 2027 PLAN below): the day's trees in their
+// tier colours, a numbered pin on each block in walking order, and the stop
+// list in the Map Controls panel. data/work-plan-2027.json is the older
+// Nov 2026 plan and is no longer read.
 let workplanData = null;
 let workplanLayer = null;
 let workplanVisible = false;
@@ -7197,15 +7243,13 @@ function toggleWorkPlanFromPanel() {
   if (workplanData) { showWorkPlanDay(workplanDay); return; }
   if (workplanLoading) return;
   workplanLoading = true;
-  fetchData(WORKPLAN_URL)
-    .then(r => r.json())
-    .then(data => {
-      workplanData = data;
+  planLoad()
+    .then(() => {
+      if (!planRows || !planSets) throw new Error(planError || 'plan');
+      const data = workplanData = planWorkplanData();
+      if (!data.days.length) throw new Error('no days');
       const sel = document.getElementById('wp-day');
-      if (sel) {
-        sel.innerHTML = data.days.map((d, i) =>
-          `<option value="${i}">${workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${d.n} trees</option>`).join('');
-      }
+      if (sel) sel.innerHTML = workplanOptions();
       // Open on the next work day from today, or the first one.
       const today = new Date().toISOString().slice(0, 10);
       const next = data.days.findIndex(d => d.date >= today);
@@ -7214,6 +7258,8 @@ function toggleWorkPlanFromPanel() {
     })
     .catch(err => {
       console.error('Work plan load failed:', err);
+      workplanData = null;
+      planToast('The 2027 plan didn’t load from the tracker. Check your connection and try again.', false);
       if (cb) cb.checked = false;
       if (panel) panel.style.display = 'none';
       workplanVisible = false;
@@ -7251,13 +7297,13 @@ function showWorkPlanDay(i, fit = true) {
   const radius = getMarkerSize() / 2 + 2;
   const points = [];
   day.stops.forEach((stop, k) => {
-    stop.trees.forEach(([id, lat, lng, tier]) => {
+    stop.trees.forEach(([id, lat, lng, tier, tasks]) => {
       points.push([lat, lng]);
       const m = L.circleMarker([lat, lng], {
         renderer, pane: 'workplan', radius, fillColor: getPriorityMeta(tier).color,
         color: '#fff', weight: 2, fillOpacity: 1
       });
-      m.bindTooltip(`<b>${escHtml(id)}</b> · Tier ${tier}<br>${escHtml(stop.seg)}`);
+      m.bindTooltip(`<b>${escHtml(id)}</b> · Tier ${tier}${tasks ? ' · ' + escHtml(tasks) : ''}<br>${escHtml(stop.seg)}`);
       m.on('click', e => {
         L.DomEvent.stopPropagation(e);
         const tree = allTrees.find(t => String(t.tree_id) === String(id));
@@ -7274,6 +7320,7 @@ function showWorkPlanDay(i, fit = true) {
   const summary = document.getElementById('wp-summary');
   if (summary) {
     summary.innerHTML = `<b>${workplanFmt(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}</b><br>` +
+      (day.title ? `${escHtml(day.title)}${day.lead ? ' · ' + escHtml(day.lead) : ''}<br>` : '') +
       `${day.n} trees · ${day.stops.length} ${day.stops.length === 1 ? 'block' : 'blocks'} · ` +
       `${day.tiers['3']} Tier 3 · ${day.tiers['2']} Tier 2 · ${day.tiers['1']} Tier 1`;
   }
@@ -7302,6 +7349,334 @@ function zoomToWorkPlanStop(k) {
   if (!workplanData || !mapInstance) return;
   const stop = workplanData.days[workplanDay].stops[k];
   mapInstance.fitBounds(L.latLngBounds(stop.trees.map(t => [t[1], t[2]])).pad(0.6), { maxZoom: 19 });
+}
+
+// ========== 2027 PLAN (live) ==========
+// The 2027 workdays live in the STC events tracker (the "Events" tab), each with
+// its tree set (the trees for that day, from the events dashboard's
+// tree-sets-2027.json). This view totals them by month and by lead against the
+// 2027 goals, and lets a whole day's date, lead or tree set change in place.
+// Each change goes straight to the tracker through its own Apps Script, so the
+// events dashboard shows the same plan. The 2027 Work Plan map layer draws the
+// same live days.
+const PLAN_EVENTS_URL = 'https://script.google.com/macros/s/AKfycbwj6pWwN3WqtQgQklHHvIexVXqkQpSehR3sqWfhXVcDiWjeSGrcwhS2s7vUBz5k6U7z/exec';
+const PLAN_SETS_URL = 'https://hadas-lesecologycenter.github.io/les-event-dashboard/tree-sets-2027.json';
+// Goals from the "Monthly Goals - 2027" tab of Street Tree Metrics and Goals (Dec 2026).
+const PLAN_GOALS = {
+  trees:  [20, 20, 100, 100, 100, 200, 100, 100, 200, 120, 120, 20],
+  pruned: [0, 20, 20, 0, 0, 0, 50, 50, 10, 0, 0, 0],
+  water:  [0, 0, 0, 0, 0, 40, 60, 50, 0, 0, 0, 0],
+  beds:   [0, 0, 0, 10, 10, 0, 0, 0, 0, 70, 70, 0],
+  corp:   [0, 0, 1, 2, 1, 7, 2, 1, 4, 1, 1, 0]
+};
+const PLAN_LEAD_GOALS = { Maddy: 500 };
+const PLAN_LEADS = ['Hadas', 'Maddy', 'Ops coordinator', 'Gretel'];
+const PLAN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let planRows = null;      // raw tracker rows for 2027 workdays
+let planSets = null;      // tree sets
+let planLoading = null;
+let planError = '';
+let planOpen = {};
+let planLoadedAt = 0;
+
+function planSetKey(value) {
+  // Sheets can turn a key like "2027-12-11" into a date; turn it back.
+  if (value === undefined || value === null) return value;
+  const str = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const pad = n => String(n).padStart(2, '0');
+  let m = str.match(/^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4})\b/);
+  if (m && PLAN_MONTHS.indexOf(m[1]) !== -1) return m[3] + '-' + pad(PLAN_MONTHS.indexOf(m[1]) + 1) + '-' + pad(m[2]);
+  m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return m[3] + '-' + pad(m[1]) + '-' + pad(m[2]);
+  m = str.match(/^(\d{4})-(\d{2})-(\d{2})T/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  return str;
+}
+
+function planDateKey(value) {
+  const str = String(value || '');
+  const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[0];
+  const d = new Date(str);
+  if (isNaN(d)) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function planIsWorkday(r) {
+  const t = String(r.type || '').toUpperCase();
+  return /WORK ?DAY|CREW/.test(t) || /workday/i.test(r.name || '') || (!!r.treeSet && r.treeSet !== 'none');
+}
+
+function planLoad(force) {
+  if (planLoading) return planLoading;
+  if (!force && planRows && planSets) return Promise.resolve();
+  planError = '';
+  const sets = planSets ? Promise.resolve(planSets)
+    : fetch(PLAN_SETS_URL, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('sets ' + r.status); return r.json(); });
+  const rows = fetch(PLAN_EVENTS_URL, { cache: 'no-store' }).then(r => r.text()).then(text => {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { throw new Error('tracker'); }
+    if (!data.success || !data.events) throw new Error('tracker');
+    return data.events;
+  });
+  planLoading = Promise.all([sets, rows]).then(([s, ev]) => {
+    planSets = s;
+    planRows = ev.filter(r => {
+      const k = planDateKey(r.date);
+      return k.startsWith('2027-') && planIsWorkday(r) && !/cancel/i.test(r.status || '');
+    }).map(r => Object.assign({}, r, { date: planDateKey(r.date), treeSet: planSetKey(r.treeSet) }));
+    planLoadedAt = Date.now();
+  }).catch(err => {
+    console.error('2027 plan load failed:', err);
+    planError = 'The 2027 plan didn’t load from the tracker. Check your connection and tap Reload.';
+  }).finally(() => { planLoading = null; });
+  return planLoading;
+}
+
+function planCurrentSet(r) {
+  if (r.treeSet === 'none') return '';
+  if (r.treeSet) return r.treeSet;
+  return (planSets || []).some(s => s.key === r.date) ? r.date : '';
+}
+
+function planDayType(r) {
+  const m = String(r.notes || '').match(/Type:\s*([^.]+)\./);
+  if (m) return m[1].trim();
+  return /PRIVATE/i.test(r.type || '') ? 'Volunteer: corporate' : 'Volunteer day';
+}
+
+function planDays() {
+  const sets = planSets || [];
+  return (planRows || []).slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id))).map(r => {
+    const key = planCurrentSet(r);
+    const set = key ? sets.find(s => s.key === key) : null;
+    const c = {};
+    (set ? set.trees : []).forEach(t => (t.tasks || []).forEach(k => { c[k] = (c[k] || 0) + 1; }));
+    const type = planDayType(r);
+    const [y, mo, d] = r.date.split('-').map(Number);
+    return { r, key, set, n: set ? set.trees.length : 0, pr: c.Prune || 0, wa: c.Water || 0, bd: (c.Plant || 0) + (c.Bulbs || 0),
+      m: mo - 1, dow: new Date(y, mo - 1, d).getDay(), type, corp: /corporate/i.test(type) };
+  });
+}
+
+function planSetName(s) {
+  const name = s.name || s.label;
+  return name.split(' · ').slice(1).join(' · ') || s.label;
+}
+
+function planCell(v, g) {
+  if (!g && !v) return '<td class="pl-num pl-dim">–</td>';
+  return '<td class="pl-num"><b class="' + (v < g ? 'pl-under' : 'pl-ok') + '">' + v + '</b><span class="pl-dim"> / ' + g + '</span></td>';
+}
+
+function renderPlanLive() {
+  const box = document.getElementById('plan-box');
+  if (!box) return;
+  if (window.PUBLIC_VIEW) { box.innerHTML = ''; return; }
+  if (!planRows || !planSets) {
+    if (planError) { box.innerHTML = planHead() + '<div class="pl-note">' + escHtml(planError) + '</div>'; return; }
+    box.innerHTML = planHead() + '<div class="pl-dim" style="padding:12px 0">Loading the 2027 workdays from the tracker…</div>';
+    planLoad().then(renderPlanLive);
+    return;
+  }
+  const info = planDays();
+  const useCount = {};
+  info.forEach(x => { if (x.key) useCount[x.key] = (useCount[x.key] || 0) + 1; });
+  const T = { days: 0, corp: 0, n: 0, pr: 0, wa: 0, bd: 0 };
+  let rows = '';
+  for (let m = 0; m < 12; m++) {
+    const ds = info.filter(x => x.m === m);
+    const s = k => ds.reduce((a, x) => a + (k === 'corp' ? (x.corp ? 1 : 0) : x[k]), 0);
+    const r = { days: ds.length, corp: s('corp'), n: s('n'), pr: s('pr'), wa: s('wa'), bd: s('bd') };
+    Object.keys(T).forEach(k => { T[k] += r[k]; });
+    rows += '<tr class="pl-month" onclick="planToggle(' + m + ')"><td><b>' + PLAN_MONTHS[m] + '</b> <span class="pl-dim">' + (planOpen[m] ? '▾' : '▸') + '</span></td>' +
+      '<td class="pl-num">' + r.days + '</td>' + planCell(r.corp, PLAN_GOALS.corp[m]) + planCell(r.n, PLAN_GOALS.trees[m]) +
+      planCell(r.pr, PLAN_GOALS.pruned[m]) + planCell(r.wa, PLAN_GOALS.water[m]) + planCell(r.bd, PLAN_GOALS.beds[m]) + '</tr>';
+    if (planOpen[m]) rows += '<tr><td colspan="7" class="pl-days-cell">' + planDayRows(ds, useCount) + '</td></tr>';
+  }
+  const sum = k => PLAN_GOALS[k].reduce((a, b) => a + b, 0);
+  rows += '<tr class="pl-total"><td>Year</td><td class="pl-num">' + T.days + '</td>' + planCell(T.corp, sum('corp')) + planCell(T.n, sum('trees')) +
+    planCell(T.pr, sum('pruned')) + planCell(T.wa, sum('water')) + planCell(T.bd, sum('beds')) + '</tr>';
+
+  const L = {};
+  info.forEach(x => { const o = x.r.owner || 'No lead'; const l = L[o] = L[o] || { days: 0, corp: 0, n: 0 }; l.days++; l.n += x.n; if (x.corp) l.corp++; });
+  const leadRows = Object.keys(L).sort().map(o => '<tr><td>' + escHtml(o) + '</td><td class="pl-num">' + L[o].days + '</td><td class="pl-num">' + L[o].corp + '</td>' +
+    (PLAN_LEAD_GOALS[o] ? planCell(L[o].n, PLAN_LEAD_GOALS[o]) : '<td class="pl-num"><b>' + L[o].n + '</b></td>') + '</tr>').join('');
+
+  const used = new Set(Object.keys(useCount));
+  const unused = planSets.filter(s => !used.has(s.key));
+  const unusedN = unused.reduce((a, s) => a + s.trees.length, 0);
+  const doubles = Object.keys(useCount).filter(k => useCount[k] > 1);
+  const noSet = info.filter(x => !x.set);
+  const notes = [];
+  if (unusedN) notes.push(unusedN + ' trees are not on any day yet. To schedule them, pick ' + unused.map(s => '“' + escHtml(planSetName(s)) + '”').join(' or ') + ' as a day’s tree set.');
+  if (doubles.length) notes.push(doubles.length + ' tree set' + (doubles.length > 1 ? 's are' : ' is') + ' on more than one day, so those trees count twice.');
+  if (noSet.length) notes.push(noSet.length + ' day' + (noSet.length > 1 ? 's have' : ' has') + ' no trees yet.');
+  const th = (t, left) => '<th' + (left ? ' class="pl-left"' : '') + '>' + t + '</th>';
+  box.innerHTML = planHead() +
+    (notes.length ? '<div class="pl-note">' + notes.join('<br>') + '</div>' : '') +
+    '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Month', 1) + th('Days') + th('Corporate') + th('Trees') + th('Pruned') + th('Watered') + th('Tree beds') +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<h3 class="pl-h3">Leads</h3><div class="pl-scroll"><table class="pl-table pl-leads"><thead><tr>' + th('Lead', 1) + th('Days') + th('Corporate') + th('Trees') +
+    '</tr></thead><tbody>' + leadRows + '</tbody></table></div>';
+}
+
+function planHead() {
+  return '<div class="pl-head"><h2>2027 Plan</h2><button type="button" class="pl-btn" onclick="planReload()">↺ Reload</button></div>' +
+    '<p class="pl-sub">Live from the workdays in the events tracker. Each number is planned / goal, and amber is under the goal. ' +
+    'Tap a month to move its days: a new date, lead or tree set saves to the tracker right away.</p>';
+}
+
+function planDayRows(ds, useCount) {
+  if (!ds.length) return '<div class="pl-dim" style="padding:6px 10px">No workdays this month.</div>';
+  const area = s => (s.name || s.label).split(' · ')[0];
+  const areas = [];
+  planSets.forEach(s => { if (areas.indexOf(area(s)) === -1) areas.push(area(s)); });
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return '<div class="pl-days">' + ds.map(x => {
+    const r = x.r, id = escHtml(String(r.id)), key = x.key;
+    const opts = '<option value="none"' + (key ? '' : ' selected') + '>No trees</option>' + areas.map(a => '<optgroup label="' + escHtml(a) + '">' +
+      planSets.filter(s => area(s) === a).map(s => '<option value="' + escHtml(s.key) + '"' + (s.key === key ? ' selected' : '') + '>' + escHtml(planSetName(s)) + ' · ' + s.trees.length +
+        (useCount[s.key] && s.key !== key ? ' (in use)' : '') + '</option>').join('') + '</optgroup>').join('');
+    const leads = PLAN_LEADS.concat(r.owner && PLAN_LEADS.indexOf(r.owner) === -1 ? [r.owner] : []);
+    const lead = '<select aria-label="Lead" onchange="planMove(\'' + id + '\',\'owner\',this.value)">' +
+      leads.map(o => '<option' + (o === r.owner ? ' selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select>';
+    const care = [x.pr ? x.pr + ' prune' : '', x.wa ? x.wa + ' water' : '', x.bd ? x.bd + ' tree beds' : ''].filter(Boolean).join(', ');
+    const dow = DOW[x.dow];
+    const warn = (dow === 'Tue' || dow === 'Fri') ? ' <span class="pl-under" title="Tuesdays and Fridays are compost and mulch days">⚠</span>' : '';
+    return '<div class="pl-day">' +
+      '<div class="pl-day-top"><input type="date" aria-label="Date" value="' + r.date + '" onchange="planMove(\'' + id + '\',\'date\',this.value)">' +
+      '<span class="pl-dim">' + dow + warn + ' · ' + escHtml(x.type.replace('Volunteer: ', '')) + '</span>' +
+      '<span class="pl-day-n"><b>' + x.n + '</b> trees' + (care ? '<small>' + care + '</small>' : '') + '</span></div>' +
+      '<div class="pl-day-ctl">' + lead + '<select aria-label="Tree set" onchange="planMove(\'' + id + '\',\'set\',this.value)">' + opts + '</select>' +
+      (x.n ? '<button type="button" class="pl-btn" onclick="planShowOnMap(\'' + id + '\')">Map</button>' : '') + '</div></div>';
+  }).join('') + '</div>';
+}
+
+function planToggle(m) {
+  planOpen[m] = !planOpen[m];
+  renderPlanLive();
+}
+
+function planReload() {
+  planRows = null;
+  planSets = null;
+  renderPlanLive();
+  planLoad(true).then(() => { renderPlanLive(); workplanRefreshLive(); });
+}
+
+function planToast(msg, ok) {
+  const t = document.createElement('div');
+  t.className = 'pl-toast' + (ok ? '' : ' bad');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+async function planMove(id, field, value) {
+  const r = (planRows || []).find(x => String(x.id) === String(id));
+  if (!r) return;
+  const before = { date: r.date, owner: r.owner, treeSet: r.treeSet };
+  if (field === 'date') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return;
+    r.date = value;
+    planOpen[Number(value.slice(5, 7)) - 1] = true;
+  } else if (field === 'owner') r.owner = value;
+  else if (field === 'set') {
+    // Only send a set once the tracker has given this day's set, so a change can't blank it.
+    if (r.treeSet === undefined) { planToast('This day’s tree set hasn’t loaded from the tracker yet. Tap Reload and try again.', false); renderPlanLive(); return; }
+    r.treeSet = value && value !== 'none' ? value : 'none';
+  }
+  renderPlanLive();
+  workplanRefreshLive();
+  const ev = {
+    id: r.id, name: r.name, owner: r.owner || '', supporting: r.supporting || '', date: r.date,
+    time: r.time || '', endTime: r.endTime || '', location: r.location || '', category: r.category || '',
+    type: r.type || 'WORKDAY', status: r.status || 'Planning', notes: r.notes || '',
+    brief: r.brief || 'No', eventbrite: r.eventbrite || 'No', calendar: r.calendar || 'No', comms: r.comms || 'No',
+    coordConfirm: r.coordConfirm || 'No', opsCheckin: r.opsCheckin || 'No', reminder: r.reminder || 'No',
+    scouting: r.scouting || 'No', equipment: r.equipment || 'No', report: r.report || 'No',
+    treeMap: r.treeMap || 'No', thankYou: r.thankYou || 'No', treeSet: r.treeSet
+  };
+  let ok = false;
+  try {
+    const params = new URLSearchParams({ action: 'syncEvent', data: JSON.stringify(ev) });
+    const res = await fetch(PLAN_EVENTS_URL + '?' + params, { cache: 'no-store' });
+    const out = await res.json();
+    ok = !!out.success;
+  } catch (e) { console.warn('2027 plan save failed:', e); }
+  if (!ok) {
+    Object.assign(r, before);
+    renderPlanLive();
+    workplanRefreshLive();
+  }
+  planToast(ok ? 'Saved to the tracker' : 'Not saved. Check your connection and try again.', ok);
+}
+
+// ---- The 2027 Work Plan map layer, built from the same live days ----
+function planStreet(addr) {
+  return String(addr || '').replace(/^(near|on)\s+/i, '').replace(/,\s*no address$/i, '')
+    .replace(/^[\d\-–A-Za-z]*\d[\dA-Za-z\-–]*\s+/, '').trim();
+}
+
+function planWorkplanData() {
+  const days = planDays().filter(x => x.n).map(x => {
+    const groups = [];
+    const byBlk = {};
+    x.set.trees.slice().sort((a, b) => (a.n || 0) - (b.n || 0)).forEach(t => {
+      const b = t.blk || '·';
+      if (!byBlk[b]) { byBlk[b] = { blk: b, trees: [], streets: {} }; groups.push(byBlk[b]); }
+      const ll = String(t.ll || '').split(',').map(Number);
+      if (ll.length !== 2 || isNaN(ll[0]) || isNaN(ll[1])) return;
+      byBlk[b].trees.push([String(t.id), ll[0], ll[1], Number(t.tier) || 1, (t.tasks || []).join(', ')]);
+      const st = planStreet(t.addr);
+      if (st) byBlk[b].streets[st] = (byBlk[b].streets[st] || 0) + 1;
+    });
+    const stops = groups.filter(g => g.trees.length).map(g => {
+      const st = Object.keys(g.streets).sort((a, b) => g.streets[b] - g.streets[a]).slice(0, 2).join(' & ');
+      return { seg: planSetName(x.set), label: (g.blk !== '·' ? 'Block ' + g.blk + ' · ' : '') + (st || planSetName(x.set)), whole: false, trees: g.trees };
+    });
+    const tiers = { '3': 0, '2': 0, '1': 0 };
+    stops.forEach(s => s.trees.forEach(t => { tiers[String(t[3])] = (tiers[String(t[3])] || 0) + 1; }));
+    return { id: String(x.r.id), date: x.r.date, n: x.n, tiers, stops, lead: x.r.owner || '', title: planSetName(x.set), type: x.type.replace('Volunteer: ', '') };
+  });
+  return { title: '2027 Work Plan', live: true, days };
+}
+
+function workplanRefreshLive() {
+  if (!planRows || !planSets || typeof workplanData === 'undefined' || !workplanData) return;
+  const cur = workplanData.days[workplanDay];
+  workplanData = planWorkplanData();
+  const sel = document.getElementById('wp-day');
+  if (sel) sel.innerHTML = workplanOptions();
+  if (!workplanData.days.length) return;
+  let i = cur ? workplanData.days.findIndex(d => d.id === cur.id) : -1;
+  if (i < 0) i = Math.min(workplanDay, workplanData.days.length - 1);
+  workplanDay = i;
+  if (workplanVisible) showWorkPlanDay(i, false);
+}
+
+function workplanOptions() {
+  return workplanData.days.map((d, i) =>
+    `<option value="${i}">${workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${d.n} trees${d.lead ? ' · ' + escHtml(d.lead) : ''}</option>`).join('');
+}
+
+function planShowOnMap(id) {
+  if (window.mUI && window.mUI.goView) window.mUI.goView('map'); else switchView('map', null);
+  const cb = document.getElementById('layer-workplan');
+  const go = () => {
+    const i = workplanData ? workplanData.days.findIndex(d => d.id === String(id)) : -1;
+    if (i >= 0) showWorkPlanDay(i);
+    if (window.mUI && window.mUI.openWalks && document.body.classList.contains('m-tabs-on')) window.mUI.openWalks();
+  };
+  if (cb && !cb.checked) {
+    cb.checked = true;
+    toggleWorkPlanFromPanel();
+    const wait = (k) => { if (workplanData) go(); else if (k < 60) setTimeout(() => wait(k + 1), 250); };
+    wait(0);
+  } else go();
 }
 
 // ========== EMPTY BEDS LAYER ==========
@@ -11926,6 +12301,7 @@ window.addEventListener('hashchange', function() {
     setTimeout(() => mapInstance.invalidateSize(), 50);
   }
   if (hash === 'risk-view') { setTimeout(raInit, 50); }
+  if (hash === 'plan-view') renderPlanLive();
   syncMobileViewFab();
 });
 
@@ -13598,7 +13974,7 @@ function raSubmitAssessmentInner() {
     var days = workplanData.days, i = workplanDay, day = days[i];
     var opts = days.map(function (d, k) {
       return '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' +
-        esc(workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ' + d.n + ' trees</option>';
+        esc(workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ' + d.n + ' trees' + (d.lead ? ' · ' + esc(d.lead) : '') + '</option>';
     }).join('');
     var stops = day.stops.map(function (s, k) {
       return '<li><button type="button" data-stop="' + k + '"><span class="n">' + (k + 1) + '</span><span>' + esc(s.label) +
@@ -13610,6 +13986,7 @@ function raSubmitAssessmentInner() {
       '<select id="m-plan-day" aria-label="Work day">' + opts + '</select>' +
       '<button type="button" id="m-plan-next" aria-label="Next work day"' + (i === days.length - 1 ? ' disabled' : '') + '>→</button></div>' +
       '<div class="m-plan-sum"><b>' + esc(workplanFmt(day.date, { weekday: 'long', month: 'long', day: 'numeric' })) + '</b><br>' +
+      (day.title ? esc(day.title) + (day.lead ? ' · ' + esc(day.lead) : '') + '<br>' : '') +
       day.n + ' trees · ' + day.stops.length + (day.stops.length === 1 ? ' block' : ' blocks') + ' · ' +
       day.tiers['3'] + ' Tier 3 · ' + day.tiers['2'] + ' Tier 2 · ' + day.tiers['1'] + ' Tier 1</div>' +
       '<ol class="m-stops">' + stops + '</ol>' +
@@ -13628,6 +14005,7 @@ function raSubmitAssessmentInner() {
     { v: 'myblock', e: '🌿', t: 'Tree Care', s: 'Care activities and the care map' },
     { v: 'calls', e: '📞', t: '311 Calls', s: 'Tree-related 311 requests in CB3' },
     { v: 'risk', e: '🔍', t: 'Health Assessment', s: 'Assess young trees in the field' },
+    { v: 'plan', e: '📅', t: '2027 Plan', s: 'Workdays by month and lead against the goals; move a day', priv: true },
     { v: 'about', e: 'ℹ️', t: 'About', s: 'How the dashboard works, sync bookmarklet' }
   ];
   function openMore() {
@@ -13635,6 +14013,7 @@ function raSubmitAssessmentInner() {
     var html = '<div class="m-sec">Go to</div>';
     VIEWS.forEach(function (x) {
       if (tabsOn && (x.v === 'myblock' || x.v === 'risk')) return;  // already on the tab bar
+      if (x.priv && PUBLIC) return;
       html += '<button type="button" class="m-card" data-view="' + x.v + '"><span class="ic">' + x.e + '</span><span><b>' + x.t +
         '</b><small>' + x.s + '</small></span><span class="go" aria-hidden="true">›</span></button>';
     });
@@ -14013,7 +14392,7 @@ function raSubmitAssessmentInner() {
 (function () {
   'use strict';
   var PHONE = window.matchMedia('(max-width: 768px)');
-  var IN_MORE = { stats: 1, calls: 1, about: 1 };
+  var IN_MORE = { stats: 1, calls: 1, about: 1, plan: 1 };
 
   window.mSyncTabs = function (view) {
     var bar = document.getElementById('m-tabs');
