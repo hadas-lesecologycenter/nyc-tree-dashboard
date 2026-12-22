@@ -7436,7 +7436,7 @@ function planDateKey(value) {
 
 function planIsWorkday(r) {
   const t = String(r.type || '').toUpperCase();
-  return /WORK ?DAY|CREW/.test(t) || /workday/i.test(r.name || '') || (!!r.treeSet && r.treeSet !== 'none');
+  return /WORK ?DAY|CREW/.test(t) || /workday/i.test(r.name || '') || !!r.treeSet;  // 'none' = a workday with no set reserved
 }
 
 function planLoad(force) {
@@ -7476,7 +7476,7 @@ function planFindSet(value) {
 
 function planCurrentSet(r) {
   if (r.treeSet === 'none') return '';
-  const s = r.treeSet ? planFindSet(r.treeSet) : (planSets || []).find(x => x.was === r.date);
+  const s = r.treeSet ? planFindSet(r.treeSet) : null;
   return s ? s.key : '';
 }
 
