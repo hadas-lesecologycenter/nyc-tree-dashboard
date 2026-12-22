@@ -939,6 +939,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .wp-stops { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
   .wp-stops li { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: start; cursor: pointer; padding: 3px 2px; border-radius: 4px; }
   .wp-stops li:hover { background: var(--bg); }
+  .wp-stops li.wp-tree { padding-left: 12px; font-size: 11px; color: var(--text2); }
+  .wp-stops li.wp-tree small { display: block; color: var(--text3); font-size: 10px; }
+  .wp-stops .wp-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 3px; justify-self: center; }
   .wp-num, .wp-pin { width: 18px; height: 18px; border-radius: 50%; background: #2c2a24; color: #fff; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center; }
   .wp-pin { width: 22px; height: 22px; line-height: 22px; font-size: 11px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
   .wp-whole { color: #2e8b57; font-weight: 700; }
@@ -7350,8 +7353,7 @@ function showWorkPlanDay(i, fit = true) {
       m.bindTooltip(`<b>${escHtml(id)}</b> · Tier ${tier}${tasks ? ' · ' + escHtml(tasks) : ''}<br>${escHtml(stop.seg)}`);
       m.on('click', e => {
         L.DomEvent.stopPropagation(e);
-        const tree = allTrees.find(t => String(t.tree_id) === String(id));
-        if (tree) openMapTreeDetail(tree);
+        workplanOpenTree(id);
       });
       m.addTo(workplanLayer);
     });
@@ -7373,7 +7375,10 @@ function showWorkPlanDay(i, fit = true) {
     list.innerHTML = day.stops.map((s, k) =>
       `<li onclick="zoomToWorkPlanStop(${k})"><span class="wp-num">${k + 1}</span>` +
       `<span>${escHtml(s.label)}${s.whole ? ' <span class="wp-whole">· whole block</span>' : ''}</span>` +
-      `<span>${s.trees.length}</span></li>`).join('');
+      `<span>${s.trees.length}</span></li>` +
+      s.trees.map(t => `<li class="wp-tree" onclick="workplanOpenTree('${escHtml(t[0])}')" title="Open the tree card">` +
+        `<span class="wp-dot" style="background:${getPriorityMeta(t[3]).color}"></span>` +
+        `<span>${escHtml(t[7] || t[5])}<small>${escHtml(t[6])}${t[4] ? ' · ' + escHtml(t[4]) : ''}</small></span><span>›</span></li>`).join('')).join('');
   }
   const gmap = document.getElementById('wp-gmap');
   if (gmap) {
@@ -7890,15 +7895,41 @@ function planRoute(trees) {
 }
 
 // One map entry: a set (or a day's two sets) with its trees in walking order.
+// The dashboard's own record for a tree id (live trees, then empty tree beds and stumps).
+let workplanTreeIdx = null;
+function workplanTreeRecord(id) {
+  if (!workplanTreeIdx || workplanTreeIdx._n !== allTrees.length) {
+    workplanTreeIdx = new Map();
+    (typeof emptyBeds !== 'undefined' ? emptyBeds : []).forEach(t => workplanTreeIdx.set(String(t.tree_id), t));
+    allTrees.forEach(t => workplanTreeIdx.set(String(t.tree_id), t));
+    workplanTreeIdx._n = allTrees.length;
+  }
+  return workplanTreeIdx.get(String(id)) || null;
+}
+
+// Open a work plan tree's own tree card, as tapping it on the main map does.
+function workplanOpenTree(id) {
+  const tree = workplanTreeRecord(id);
+  if (!tree) { planToast('Tree ' + id + ' isn’t in the dashboard’s tree data.', false); return; }
+  if (window.mUI && window.mUI.closeSheet && document.body.classList.contains('m-tabs-on')) window.mUI.closeSheet();
+  const lat = parseFloat(tree.latitude), lng = parseFloat(tree.longitude);
+  if (mapInstance && !isNaN(lat) && !isNaN(lng)) mapInstance.setView([lat, lng], Math.max(mapInstance.getZoom(), 18));
+  openMapTreeDetail(tree);
+}
+
 function planWorkplanEntry(key, set) {
   const trees = [];
   set.trees.forEach(t => {
-    const ll = String(t.ll || '').split(',').map(Number);
+    // Place each tree where the dashboard has it, so it sits on its own dot and opens its own card.
+    const rec = workplanTreeRecord(t.id);
+    let ll = rec ? [parseFloat(rec.latitude), parseFloat(rec.longitude)] : String(t.ll || '').split(',').map(Number);
+    if (ll.length !== 2 || isNaN(ll[0]) || isNaN(ll[1])) ll = String(t.ll || '').split(',').map(Number);
     if (ll.length !== 2 || isNaN(ll[0]) || isNaN(ll[1])) return;
-    trees.push([String(t.id), ll[0], ll[1], Number(t.tier) || 1, (t.tasks || []).join(', '), planStreet(t.addr) || planSetName(set)]);
+    const sp = (rec && rec.spc_common) || t.sp || '';
+    trees.push([String(t.id), ll[0], ll[1], Number(t.tier) || 1, (t.tasks || []).join(', '), planStreet(t.addr) || planSetName(set), sp, t.addr || '']);
   });
   const stops = [];
-  const ck = key + '|' + trees.length;
+  const ck = key + '|' + trees.map(t => t[0] + '@' + t[1].toFixed(6)).join(',');
   if (!planRouteCache[ck]) planRouteCache[ck] = planRoute(trees);
   planRouteCache[ck].forEach(t => {
     const last = stops[stops.length - 1];
@@ -13997,6 +14028,9 @@ function raSubmitAssessmentInner() {
     .m-stops button:active { background: var(--bg3); }
     .m-stops .n { width: 26px; height: 26px; border-radius: 50%; background: #2c2a24; color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
     .m-stops .c { color: var(--text3); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .m-stops .m-tree { padding: 6px 6px 6px 16px; font-weight: 500; font-size: 13px; color: var(--text2); }
+    .m-stops .m-tree small { display: block; color: var(--text3); font-size: 11px; font-weight: 400; }
+    .m-stops .m-tree .d { width: 10px; height: 10px; border-radius: 50%; justify-self: center; }
     .m-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px;
       border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: #fff; text-decoration: none;
@@ -14275,7 +14309,11 @@ function raSubmitAssessmentInner() {
     }).join('');
     var stops = day.stops.map(function (s, k) {
       return '<li><button type="button" data-stop="' + k + '"><span class="n">' + (k + 1) + '</span><span>' + esc(s.label) +
-        (s.whole ? ' <span class="wp-whole">· whole block</span>' : '') + '</span><span class="c">' + s.trees.length + '</span></button></li>';
+        (s.whole ? ' <span class="wp-whole">· whole block</span>' : '') + '</span><span class="c">' + s.trees.length + '</span></button></li>' +
+        s.trees.map(function (t) {
+          return '<li><button type="button" class="m-tree" data-tree="' + esc(t[0]) + '"><span class="d" style="background:' + getPriorityMeta(t[3]).color + '"></span>' +
+            '<span>' + esc(t[7] || t[5]) + '<small>' + esc(t[6]) + (t[4] ? ' · ' + esc(t[4]) : '') + '</small></span><span class="c">›</span></button></li>';
+        }).join('');
     }).join('');
     var gmap = $('wp-gmap');
     box.innerHTML =
@@ -14293,6 +14331,9 @@ function raSubmitAssessmentInner() {
     $('m-plan-day').onchange = function () { showWorkPlanDay(+this.value); };
     box.querySelectorAll('[data-stop]').forEach(function (b) {
       b.onclick = function () { zoomToWorkPlanStop(+b.getAttribute('data-stop')); };
+    });
+    box.querySelectorAll('[data-tree]').forEach(function (b) {
+      b.onclick = function () { workplanOpenTree(b.getAttribute('data-tree')); };
     });
   }
 
