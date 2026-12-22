@@ -7263,7 +7263,7 @@ function toggleWorkPlanFromPanel() {
       if (sel) sel.innerHTML = workplanOptions();
       // Open on the next work day from today, or the first one.
       const today = new Date().toISOString().slice(0, 10);
-      const next = data.days.findIndex(d => d.date >= today);
+      const next = data.days.findIndex(d => !d.free && d.date >= today);
       workplanDay = next >= 0 ? next : 0;
       if (workplanVisible) showWorkPlanDay(workplanDay);
     })
@@ -7349,7 +7349,7 @@ function showWorkPlanDay(i, fit = true) {
 
   const summary = document.getElementById('wp-summary');
   if (summary) {
-    summary.innerHTML = `<b>${workplanFmt(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}</b><br>` +
+    summary.innerHTML = `<b>${escHtml(workplanHead(day))}</b><br>` +
       (day.title ? `${escHtml(day.title)}${day.lead ? ' · ' + escHtml(day.lead) : ''}<br>` : '') +
       `${day.n} trees · ${day.stops.length} ${workplanData.live ? (day.stops.length === 1 ? 'stop' : 'stops') : (day.stops.length === 1 ? 'block' : 'blocks')} · ` +
       `${day.tiers['3']} Tier 3 · ${day.tiers['2']} Tier 2 · ${day.tiers['1']} Tier 1`;
@@ -7615,13 +7615,15 @@ function planSetsTable(info) {
   const rows = shown.map(s => {
     const rs = by[s.key] || [];
     const who = rs.length ? rs.map(r => workplanFmt(r.date, { weekday: 'short', month: 'short', day: 'numeric' }) + (r.owner ? ' · ' + escHtml(r.owner) : '')).join('<br>') : '<b class="pl-under">Free</b>';
-    return '<tr><td class="pl-num"><b>' + escHtml(String(s.num || '')) + '</b></td><td>' + escHtml(s.title || planSetName(s)) + '</td><td class="pl-num">' + s.trees.length + '</td><td>' + who + '</td></tr>';
+    const mapId = rs.length ? String(rs[0].id) : 'set-' + s.key;
+    return '<tr><td class="pl-num"><b>' + escHtml(String(s.num || '')) + '</b></td><td>' + escHtml(s.title || planSetName(s)) + '</td><td class="pl-num">' + s.trees.length + '</td><td>' + who + '</td>' +
+      '<td><button type="button" class="pl-btn" onclick="planShowOnMap(\'' + escHtml(mapId) + '\')">Map</button></td></tr>';
   }).join('');
   const th = (t, left) => '<th' + (left ? ' class="pl-left"' : '') + '>' + t + '</th>';
   return '<div class="pl-head" style="margin-top:22px"><h3 class="pl-h3" style="margin:0">Tree sets</h3>' +
     '<button type="button" class="pl-btn" onclick="planSetsShowAll=!planSetsShowAll;renderPlanLive()">' + (planSetsShowAll ? 'Show free only' : 'Show all ' + sets.length) + '</button></div>' +
     '<p class="pl-sub" style="margin:6px 0 8px">' + (sets.length - free.length) + ' reserved, ' + free.length + ' free. A workday reserves up to two sets in its “Select a tree set” step on the events dashboard, or below.</p>' +
-    (rows ? '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Set') + th('Where', 1) + th('Trees') + th('Reserved for', 1) + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+    (rows ? '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Set') + th('Where', 1) + th('Trees') + th('Reserved for', 1) + th('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
       : '<div class="pl-dim">Every set is reserved.</div>');
 }
 
@@ -7868,28 +7870,48 @@ function planRoute(trees) {
   return best;
 }
 
-function planWorkplanData() {
-  const days = planDays().filter(x => x.n).map(x => {
-    const trees = [];
-    x.set.trees.forEach(t => {
-      const ll = String(t.ll || '').split(',').map(Number);
-      if (ll.length !== 2 || isNaN(ll[0]) || isNaN(ll[1])) return;
-      trees.push([String(t.id), ll[0], ll[1], Number(t.tier) || 1, (t.tasks || []).join(', '), planStreet(t.addr) || planSetName(x.set)]);
-    });
-    const stops = [];
-    const ck = x.key + '|' + trees.length;
-    if (!planRouteCache[ck]) planRouteCache[ck] = planRoute(trees);
-    planRouteCache[ck].forEach(t => {
-      const last = stops[stops.length - 1];
-      if (last && last.street === t[5]) last.trees.push(t);
-      else stops.push({ street: t[5], trees: [t] });
-    });
-    stops.forEach(st => { st.seg = planSetLabel(x.set); st.label = st.street; st.whole = false; });
-    const tiers = { '3': 0, '2': 0, '1': 0 };
-    trees.forEach(t => { tiers[String(t[3])] = (tiers[String(t[3])] || 0) + 1; });
-    return { id: String(x.r.id), date: x.r.date, n: x.n, tiers, stops, lead: x.r.owner || '', setNum: x.set.num || '', title: planSetLabel(x.set), type: x.type.replace('Volunteer: ', '') };
+// One map entry: a set (or a day's two sets) with its trees in walking order.
+function planWorkplanEntry(key, set) {
+  const trees = [];
+  set.trees.forEach(t => {
+    const ll = String(t.ll || '').split(',').map(Number);
+    if (ll.length !== 2 || isNaN(ll[0]) || isNaN(ll[1])) return;
+    trees.push([String(t.id), ll[0], ll[1], Number(t.tier) || 1, (t.tasks || []).join(', '), planStreet(t.addr) || planSetName(set)]);
   });
-  return { title: '2027 Work Plan', live: true, days };
+  const stops = [];
+  const ck = key + '|' + trees.length;
+  if (!planRouteCache[ck]) planRouteCache[ck] = planRoute(trees);
+  planRouteCache[ck].forEach(t => {
+    const last = stops[stops.length - 1];
+    if (last && last.street === t[5]) last.trees.push(t);
+    else stops.push({ street: t[5], trees: [t] });
+  });
+  stops.forEach(st => { st.seg = planSetLabel(set); st.label = st.street; st.whole = false; });
+  const tiers = { '3': 0, '2': 0, '1': 0 };
+  trees.forEach(t => { tiers[String(t[3])] = (tiers[String(t[3])] || 0) + 1; });
+  return { n: set.trees.length, tiers, stops, setNum: set.num || '', title: planSetLabel(set) };
+}
+
+// The map lists the workdays that have trees, by date, then every set no day
+// has reserved yet, by number, so any set can be seen on the map.
+function planWorkplanData() {
+  const info = planDays();
+  const days = info.filter(x => x.n).map(x => Object.assign(planWorkplanEntry(x.key, x.set),
+    { id: String(x.r.id), date: x.r.date, lead: x.r.owner || '', type: x.type.replace('Volunteer: ', '') }));
+  const used = new Set();
+  info.forEach(x => x.keys.forEach(k => used.add(k)));
+  const free = (planSets || []).filter(s => !used.has(s.key)).sort((a, b) => (Number(a.num) || 999) - (Number(b.num) || 999))
+    .map(s => Object.assign(planWorkplanEntry(s.key, s), { id: 'set-' + s.key, date: '', lead: '', type: '', free: true }));
+  return { title: '2027 Work Plan', live: true, days: days.concat(free) };
+}
+
+// Labels for one entry: a workday by its date, a free set by its number.
+function workplanOptLabel(d) {
+  if (d.free) return 'Set ' + d.setNum + ' · not reserved · ' + d.n + ' trees';
+  return workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' }) + (d.setNum ? ' · Set ' + d.setNum : '') + ' · ' + d.n + ' trees' + (d.lead ? ' · ' + d.lead : '');
+}
+function workplanHead(d) {
+  return d.free ? 'Not reserved by a workday yet' : workplanFmt(d.date, { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
 function workplanRefreshLive() {
@@ -7906,8 +7928,7 @@ function workplanRefreshLive() {
 }
 
 function workplanOptions() {
-  return workplanData.days.map((d, i) =>
-    `<option value="${i}">${workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}${d.setNum ? ' · Set ' + d.setNum : ''} · ${d.n} trees${d.lead ? ' · ' + escHtml(d.lead) : ''}</option>`).join('');
+  return workplanData.days.map((d, i) => `<option value="${i}">${escHtml(workplanOptLabel(d))}</option>`).join('');
 }
 
 function planShowOnMap(id) {
@@ -14224,7 +14245,7 @@ function raSubmitAssessmentInner() {
     var days = workplanData.days, i = workplanDay, day = days[i];
     var opts = days.map(function (d, k) {
       return '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' +
-        esc(workplanFmt(d.date, { weekday: 'short', month: 'short', day: 'numeric' })) + (d.setNum ? ' · Set ' + d.setNum : '') + ' · ' + d.n + ' trees' + (d.lead ? ' · ' + esc(d.lead) : '') + '</option>';
+        esc(workplanOptLabel(d)) + '</option>';
     }).join('');
     var stops = day.stops.map(function (s, k) {
       return '<li><button type="button" data-stop="' + k + '"><span class="n">' + (k + 1) + '</span><span>' + esc(s.label) +
@@ -14235,7 +14256,7 @@ function raSubmitAssessmentInner() {
       '<div class="m-plan-nav"><button type="button" id="m-plan-prev" aria-label="Previous work day"' + (i === 0 ? ' disabled' : '') + '>←</button>' +
       '<select id="m-plan-day" aria-label="Work day">' + opts + '</select>' +
       '<button type="button" id="m-plan-next" aria-label="Next work day"' + (i === days.length - 1 ? ' disabled' : '') + '>→</button></div>' +
-      '<div class="m-plan-sum"><b>' + esc(workplanFmt(day.date, { weekday: 'long', month: 'long', day: 'numeric' })) + '</b><br>' +
+      '<div class="m-plan-sum"><b>' + esc(workplanHead(day)) + '</b><br>' +
       (day.title ? esc(day.title) + (day.lead ? ' · ' + esc(day.lead) : '') + '<br>' : '') +
       day.n + ' trees · ' + day.stops.length + (workplanData.live ? (day.stops.length === 1 ? ' stop' : ' stops') : (day.stops.length === 1 ? ' block' : ' blocks')) + ' · ' +
       day.tiers['3'] + ' Tier 3 · ' + day.tiers['2'] + ' Tier 2 · ' + day.tiers['1'] + ' Tier 1</div>' +
