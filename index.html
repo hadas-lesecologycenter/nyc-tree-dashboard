@@ -7682,70 +7682,66 @@ function planStreet(addr) {
     .replace(/^[\d\-–A-Za-z]*\d[\dA-Za-z\-–]*\s+/, '').trim();
 }
 
-// Walking order for a day: trees within each block run end to end (nearest
-// neighbour from the block's outermost tree), and blocks follow on from the
-// nearest end of the next block, so the route line stays on the streets.
+// Walking order for a day: one open path through all of the day's trees,
+// the shortest found by trying every start with nearest-neighbour and then
+// untangling crossings (2-opt). Stops are the runs of trees on one street,
+// so each numbered pin marks where the route turns onto the next street.
 function planDist(a, b) { const dy = (a[1] - b[1]) * 111000, dx = (a[2] - b[2]) * 84000; return Math.sqrt(dx * dx + dy * dy); }
-function planChain(trees) {
-  if (trees.length < 3) return trees.slice();
-  const c = [trees.reduce((s, t) => s + t[1], 0) / trees.length, trees.reduce((s, t) => s + t[2], 0) / trees.length];
-  let start = 0, far = -1;
-  trees.forEach((t, i) => { const d = planDist(t, [null, c[0], c[1]]); if (d > far) { far = d; start = i; } });
-  const left = trees.slice(), out = [left.splice(start, 1)[0]];
-  while (left.length) {
-    const last = out[out.length - 1];
-    let k = 0, best = Infinity;
-    left.forEach((t, i) => { const d = planDist(last, t); if (d < best) { best = d; k = i; } });
-    out.push(left.splice(k, 1)[0]);
+const planRouteCache = {};
+function planPathLen(p) { let L = 0; for (let i = 1; i < p.length; i++) L += planDist(p[i - 1], p[i]); return L; }
+function planRoute(trees) {
+  const n = trees.length;
+  if (n < 3) return trees.slice();
+  let best = null, bestLen = Infinity;
+  for (let s0 = 0; s0 < n; s0++) {
+    const left = trees.slice(), path = [left.splice(s0, 1)[0]];
+    while (left.length) {
+      const last = path[path.length - 1];
+      let k = 0, d = Infinity;
+      left.forEach((t, i) => { const e = planDist(last, t); if (e < d) { d = e; k = i; } });
+      path.push(left.splice(k, 1)[0]);
+    }
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i = 0; i < n - 1; i++) {
+        for (let j = i + 1; j < n; j++) {
+          // Reverse path[i+1..j]; the open end after j costs nothing.
+          const before = planDist(path[i], path[i + 1]) + (j + 1 < n ? planDist(path[j], path[j + 1]) : 0);
+          const after = planDist(path[i], path[j]) + (j + 1 < n ? planDist(path[i + 1], path[j + 1]) : 0);
+          if (after < before - 0.01) { path.splice(i + 1, j - i, ...path.slice(i + 1, j + 1).reverse()); improved = true; }
+        }
+      }
+      // Also try reversing the start of the path (open start).
+      for (let j = 1; j < n - 1; j++) {
+        if (planDist(path[0], path[j + 1]) < planDist(path[j], path[j + 1]) - 0.01) { path.splice(0, j + 1, ...path.slice(0, j + 1).reverse()); improved = true; }
+      }
+    }
+    const L = planPathLen(path);
+    if (L < bestLen) { bestLen = L; best = path; }
   }
-  return out;
-}
-function planWalkOrder(groups) {
-  groups.forEach(g => { g.trees = planChain(g.trees); });
-  if (groups.length < 2) return groups;
-  // Start with the block farthest from the day's middle, then always walk to the nearest end of a block left.
-  const all = groups.flatMap(g => g.trees);
-  const mid = [null, all.reduce((s, t) => s + t[1], 0) / all.length, all.reduce((s, t) => s + t[2], 0) / all.length];
-  const left = groups.slice();
-  let first = 0, far = -1;
-  left.forEach((g, i) => { const d = Math.max(planDist(g.trees[0], mid), planDist(g.trees[g.trees.length - 1], mid)); if (d > far) { far = d; first = i; } });
-  let cur = left.splice(first, 1)[0];
-  if (planDist(cur.trees[0], mid) < planDist(cur.trees[cur.trees.length - 1], mid)) cur.trees.reverse();
-  const out = [cur];
-  while (left.length) {
-    const end = cur.trees[cur.trees.length - 1];
-    let k = 0, rev = false, best = Infinity;
-    left.forEach((g, i) => {
-      const d0 = planDist(end, g.trees[0]), d1 = planDist(end, g.trees[g.trees.length - 1]);
-      if (d0 < best) { best = d0; k = i; rev = false; }
-      if (d1 < best) { best = d1; k = i; rev = true; }
-    });
-    cur = left.splice(k, 1)[0];
-    if (rev) cur.trees.reverse();
-    out.push(cur);
-  }
-  return out;
+  return best;
 }
 
 function planWorkplanData() {
   const days = planDays().filter(x => x.n).map(x => {
-    const groups = [];
-    const byBlk = {};
-    x.set.trees.slice().sort((a, b) => (a.n || 0) - (b.n || 0)).forEach(t => {
-      const b = t.blk || '·';
-      if (!byBlk[b]) { byBlk[b] = { blk: b, trees: [], streets: {} }; groups.push(byBlk[b]); }
+    const trees = [];
+    x.set.trees.forEach(t => {
       const ll = String(t.ll || '').split(',').map(Number);
       if (ll.length !== 2 || isNaN(ll[0]) || isNaN(ll[1])) return;
-      byBlk[b].trees.push([String(t.id), ll[0], ll[1], Number(t.tier) || 1, (t.tasks || []).join(', ')]);
-      const st = planStreet(t.addr);
-      if (st) byBlk[b].streets[st] = (byBlk[b].streets[st] || 0) + 1;
+      trees.push([String(t.id), ll[0], ll[1], Number(t.tier) || 1, (t.tasks || []).join(', '), planStreet(t.addr) || planSetName(x.set)]);
     });
-    const stops = planWalkOrder(groups.filter(g => g.trees.length)).map(g => {
-      const st = Object.keys(g.streets).sort((a, b) => g.streets[b] - g.streets[a]).slice(0, 2).join(' & ');
-      return { seg: planSetName(x.set), label: (g.blk !== '·' ? 'Block ' + g.blk + ' · ' : '') + (st || planSetName(x.set)), whole: false, trees: g.trees };
+    const stops = [];
+    const ck = x.key + '|' + trees.length;
+    if (!planRouteCache[ck]) planRouteCache[ck] = planRoute(trees);
+    planRouteCache[ck].forEach(t => {
+      const last = stops[stops.length - 1];
+      if (last && last.street === t[5]) last.trees.push(t);
+      else stops.push({ street: t[5], trees: [t] });
     });
+    stops.forEach(st => { st.seg = planSetName(x.set); st.label = st.street; st.whole = false; });
     const tiers = { '3': 0, '2': 0, '1': 0 };
-    stops.forEach(s => s.trees.forEach(t => { tiers[String(t[3])] = (tiers[String(t[3])] || 0) + 1; }));
+    trees.forEach(t => { tiers[String(t[3])] = (tiers[String(t[3])] || 0) + 1; });
     return { id: String(x.r.id), date: x.r.date, n: x.n, tiers, stops, lead: x.r.owner || '', title: planSetName(x.set), type: x.type.replace('Volunteer: ', '') };
   });
   return { title: '2027 Work Plan', live: true, days };
