@@ -5380,7 +5380,10 @@ function switchView(view, evt) {
       history.replaceState(null, '', `#${view}-view`);
     }
     const target = evt ? evt.currentTarget : (typeof event !== 'undefined' && event ? event.currentTarget : null);
-    if (target) target.classList.add('active');
+    if (target && target.classList && target.classList.contains('nav-btn')) target.classList.add('active');
+    else document.querySelectorAll('.nav-btn').forEach(b => {
+      if ((b.getAttribute('onclick') || '').indexOf("'" + view + "'") !== -1) b.classList.add('active');
+    });
     if (view === 'map' && mapInstance) setTimeout(() => mapInstance.invalidateSize(), 50);
     if (view === 'stats') updateStats();
     if (view === 'calls') { setTimeout(() => { load311Calls(); if (calls311Map) calls311Map.invalidateSize(); }, 100); }
@@ -7519,7 +7522,7 @@ function renderPlanLive() {
     (notes.length ? '<div class="pl-note">' + notes.join('<br>') + '</div>' : '') +
     '<div class="pl-scroll"><table class="pl-table"><thead><tr>' + th('Month', 1) + th('Days') + th('Corporate') + th('Trees') + th('Pruned') + th('Watered') + th('Tree beds') +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
-    '<h3 class="pl-h3">Leads</h3><div class="pl-scroll"><table class="pl-table pl-leads"><thead><tr>' + th('Lead', 1) + th('Days') + th('Corporate') + th('Trees') +
+    '<h3 class="pl-h3">Leads</h3><div class="pl-scroll" style="max-width:520px"><table class="pl-table pl-leads"><thead><tr>' + th('Lead', 1) + th('Days') + th('Corporate') + th('Trees') +
     '</tr></thead><tbody>' + leadRows + '</tbody></table></div>';
 }
 
@@ -7617,7 +7620,7 @@ async function planMove(id, field, value) {
 
 // ---- The 2027 Work Plan map layer, built from the same live days ----
 function planStreet(addr) {
-  return String(addr || '').replace(/^(near|on)\s+/i, '').replace(/,\s*no address$/i, '')
+  return String(addr || '').replace(/^(near|on|opp\.?|opposite)\s+/i, '').replace(/,\s*no address$/i, '')
     .replace(/^[\d\-–A-Za-z]*\d[\dA-Za-z\-–]*\s+/, '').trim();
 }
 
@@ -7634,6 +7637,7 @@ function planWorkplanData() {
       const st = planStreet(t.addr);
       if (st) byBlk[b].streets[st] = (byBlk[b].streets[st] || 0) + 1;
     });
+    groups.sort((a, b) => a.blk.localeCompare(b.blk));
     const stops = groups.filter(g => g.trees.length).map(g => {
       const st = Object.keys(g.streets).sort((a, b) => g.streets[b] - g.streets[a]).slice(0, 2).join(' & ');
       return { seg: planSetName(x.set), label: (g.blk !== '·' ? 'Block ' + g.blk + ' · ' : '') + (st || planSetName(x.set)), whole: false, trees: g.trees };
@@ -7666,11 +7670,12 @@ function workplanOptions() {
 function planShowOnMap(id) {
   if (window.mUI && window.mUI.goView) window.mUI.goView('map'); else switchView('map', null);
   const cb = document.getElementById('layer-workplan');
-  const go = () => {
+  const go = () => setTimeout(() => {
+    if (mapInstance) mapInstance.invalidateSize();
     const i = workplanData ? workplanData.days.findIndex(d => d.id === String(id)) : -1;
     if (i >= 0) showWorkPlanDay(i);
     if (window.mUI && window.mUI.openWalks && document.body.classList.contains('m-tabs-on')) window.mUI.openWalks();
-  };
+  }, 150);
   if (cb && !cb.checked) {
     cb.checked = true;
     toggleWorkPlanFromPanel();
@@ -12284,6 +12289,8 @@ window.addEventListener('hashchange', function() {
 
   // Find and mark active button (hash is like "map-view", data-view is "map")
   const viewKey = hash.replace(/-view$/, '');
+  document.querySelectorAll('.nav-btn').forEach(b =>
+    b.classList.toggle('active', (b.getAttribute('onclick') || '').indexOf("'" + viewKey + "'") !== -1));
   const buttons = document.querySelectorAll('.mob-nav-btn');
   buttons.forEach(btn => {
     if (btn.getAttribute('data-view') === viewKey) btn.classList.add('active');
